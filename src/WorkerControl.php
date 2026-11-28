@@ -533,7 +533,13 @@ final readonly class PostgresWorkerControl implements WorkerControlOperations
             if ($existing !== null) {
                 if ($this->string($existing, 'scope') !== $scope->value
                     || $this->string($existing, 'desired_state') !== $desired->value) {
-                    throw new \LogicException('Worker control idempotency key conflicts with another intent.');
+                    throw new \LogicException(
+                        'Worker control idempotency key "' . $idempotencyKey
+                        . '" conflicts with another intent: requested scope=' . $scope->value
+                        . ', desired_state=' . $desired->value
+                        . '; retained scope=' . $this->string($existing, 'scope')
+                        . ', desired_state=' . $this->string($existing, 'desired_state') . '.',
+                    );
                 }
                 $state = new WorkerControlState(
                     $scope,

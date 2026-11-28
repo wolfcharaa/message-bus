@@ -105,7 +105,10 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
                 || base64_decode($this->string($stored, 'payload_base64'), true) !== $delivery->payload->bytes
                 || $this->jsonObject($this->string($stored, 'metadata'))
                     !== $this->jsonObject($metadata)) {
-                throw new \LogicException('MessageId already exists with different canonical content.');
+                throw new \LogicException(
+                    'MessageId ' . $delivery->metadata->messageId->value
+                    . ' already exists with different canonical content.',
+                );
             }
 
             $statement = $this->prepare(<<<'SQL'
@@ -444,14 +447,22 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
             $statement->execute(['delivery_id' => $deliveryId->value]);
             $row = $this->row($statement);
             if ($row === null) {
-                throw new \LogicException('Delivery is not retained.');
+                throw new \LogicException(
+                    'Delivery ' . $deliveryId->value . ' cannot be replayed: it is not retained.',
+                );
             }
             $state = DeliveryState::from($this->string($row, 'state'));
             if (!$state->isTerminal() || $state === DeliveryState::Succeeded) {
-                throw new \LogicException('Only unsuccessful terminal deliveries can be replayed.');
+                throw new \LogicException(
+                    'Delivery ' . $deliveryId->value . ' cannot be replayed from state '
+                    . $state->value . '; expected an unsuccessful terminal state.',
+                );
             }
             if ($state === DeliveryState::OutcomeUnknown && !$policy->idempotent) {
-                throw new \LogicException('Outcome-unknown delivery requires an idempotent replay policy.');
+                throw new \LogicException(
+                    'Delivery ' . $deliveryId->value
+                    . ' cannot be replayed after outcome_unknown without an idempotent replay policy.',
+                );
             }
             if ($state === DeliveryState::OutcomeUnknown) {
                 $originalPolicy = $this->policyFromJson($this->string($row, 'policy'));
@@ -459,7 +470,10 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
                 if ($originalPolicy->replayWindowSeconds < 1
                     || $acceptedAt->modify('+' . $originalPolicy->replayWindowSeconds . ' seconds')
                         < $this->databaseNow()) {
-                    throw new \LogicException('Outcome-unknown delivery is outside its persisted replay safety window.');
+                    throw new \LogicException(
+                        'Delivery ' . $deliveryId->value
+                        . ' cannot be replayed: its persisted replay safety window has expired or is disabled.',
+                    );
                 }
             }
 

@@ -7,6 +7,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 use PHPUnit\Framework\TestCase;
 use Wolfcharaa\MessageBus\Context\MessageContext;
 use Wolfcharaa\MessageBus\Contract\Query;
+use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 
 final class RegistryArtifactValidationTest extends TestCase
@@ -130,6 +131,31 @@ final class RegistryArtifactValidationTest extends TestCase
             } catch (\UnexpectedValueException $failure) {
                 self::assertSame($message, $failure->getMessage(), $case);
             }
+        }
+    }
+
+    public function testInvalidMiddlewareReferenceNamesArtifactBindingAndListPosition(): void
+    {
+        $artifact = new RegistryArtifact('fingerprint', [[
+            'id' => ArtifactValidationQuery::class,
+            'message_class' => ArtifactValidationQuery::class,
+            'role' => 'query',
+            'handler_class' => ArtifactValidationHandler::class,
+            'handler_method' => '__invoke',
+            'context_class' => null,
+            'subscription_id' => null,
+            'middleware' => [\stdClass::class],
+        ]], null, 'unchecked-in-memory-hash');
+
+        try {
+            $artifact->registry();
+            self::fail('Invalid artifact middleware was accepted.');
+        } catch (\UnexpectedValueException $failure) {
+            self::assertSame(
+                'Compiled registry binding #0 middleware[0] "stdClass" must be an autoloadable class implementing '
+                . HandlerMiddleware::class . '.',
+                $failure->getMessage(),
+            );
         }
     }
 }

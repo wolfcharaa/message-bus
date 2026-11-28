@@ -211,7 +211,14 @@ final readonly class PostgresSchemaManager
                     $this->pdo->exec($this->qualify($migration->sql));
                 } elseif ($existing['artifact_checksum'] !== $migration->checksum
                     || $existing['installation_fingerprint'] !== $this->installationFingerprint()) {
-                    throw new \RuntimeException('Applied MessageBus migration differs from the package installation.');
+                    throw new \RuntimeException(
+                        'Applied MessageBus migration "' . $migration->key()
+                        . '" differs from the package installation: expected checksum '
+                        . $migration->checksum . ' and installation fingerprint '
+                        . $this->installationFingerprint() . '; got checksum '
+                        . rtrim($existing['artifact_checksum']) . ' and installation fingerprint '
+                        . rtrim($existing['installation_fingerprint']) . '.',
+                    );
                 }
 
                 if ($this->applied($migration->component, $migration->migrationId) === null) {
@@ -274,10 +281,22 @@ final readonly class PostgresSchemaManager
             }
             $key = $this->string($normalized, 'component') . ':' . $this->string($normalized, 'migration_id');
             $migration = $expected[$key] ?? null;
-            if (!$migration instanceof SchemaMigration
-                || $migration->checksum !== $this->string($normalized, 'artifact_checksum')
-                || $this->string($normalized, 'installation_fingerprint') !== $this->installationFingerprint()) {
-                throw new \RuntimeException('MessageBus database has an unknown or changed migration.');
+            if (!$migration instanceof SchemaMigration) {
+                throw new \RuntimeException('MessageBus database contains unknown migration "' . $key . '".');
+            }
+            $actualChecksum = $this->string($normalized, 'artifact_checksum');
+            if ($migration->checksum !== $actualChecksum) {
+                throw new \RuntimeException(
+                    'MessageBus migration "' . $key . '" checksum mismatch: expected '
+                    . $migration->checksum . '; got ' . rtrim($actualChecksum) . '.',
+                );
+            }
+            $actualFingerprint = $this->string($normalized, 'installation_fingerprint');
+            if ($actualFingerprint !== $this->installationFingerprint()) {
+                throw new \RuntimeException(
+                    'MessageBus migration "' . $key . '" installation fingerprint mismatch: expected '
+                    . $this->installationFingerprint() . '; got ' . rtrim($actualFingerprint) . '.',
+                );
             }
             $actualOrder[] = $key;
             unset($expected[$key]);
@@ -286,8 +305,16 @@ final readonly class PostgresSchemaManager
             static fn(SchemaMigration $migration): string => $migration->key(),
             $this->manifest->migrations(),
         );
-        if ($expected !== [] || $actualOrder !== $manifestOrder) {
-            throw new \RuntimeException('MessageBus database migration order differs from the package manifest.');
+        if ($expected !== []) {
+            throw new \RuntimeException(
+                'MessageBus database is missing packaged migrations: ' . implode(', ', array_keys($expected)) . '.',
+            );
+        }
+        if ($actualOrder !== $manifestOrder) {
+            throw new \RuntimeException(
+                'MessageBus database migration order differs from the package manifest: expected ['
+                . implode(', ', $manifestOrder) . ']; got [' . implode(', ', $actualOrder) . '].',
+            );
         }
     }
 
@@ -343,12 +370,13 @@ final readonly class PostgresSchemaManager
         }
         ksort($actualColumns);
         if ($actualColumns !== $expectedColumns) {
-            throw new \RuntimeException('MessageBus PostgreSQL column catalog differs from the packaged contract.');
+            throw $this->catalogMismatch('column catalog', $expectedColumns, $actualColumns);
         }
         ksort($actualDefaults);
         $expectedDefaults = $this->catalogStringMap($catalog, 'default_expressions');
-        if ($actualDefaults !== $this->normalizeDefinitions($expectedDefaults)) {
-            throw new \RuntimeException('MessageBus PostgreSQL default expressions differ from the packaged contract.');
+        $normalizedDefaults = $this->normalizeDefinitions($expectedDefaults);
+        if ($actualDefaults !== $normalizedDefaults) {
+            throw $this->catalogMismatch('default expressions', $normalizedDefaults, $actualDefaults);
         }
 
         $constraints = $this->pdo->prepare(<<<'SQL'
@@ -363,7 +391,7 @@ final readonly class PostgresSchemaManager
         $constraints->execute(['schema' => $this->schema]);
         $actualConstraints = $this->objectsByTable($constraints, $expectedConstraints);
         if ($actualConstraints !== $expectedConstraints) {
-            throw new \RuntimeException('MessageBus PostgreSQL constraints differ from the packaged contract.');
+            throw $this->catalogMismatch('constraints', $expectedConstraints, $actualConstraints);
         }
         $constraints->execute(['schema' => $this->schema]);
         $this->assertDefinitions(
@@ -406,7 +434,7 @@ final readonly class PostgresSchemaManager
         $indexes->execute(['schema' => $this->schema]);
         $actualIndexes = $this->objectsByTable($indexes, $expectedIndexes);
         if ($actualIndexes !== $expectedIndexes) {
-            throw new \RuntimeException('MessageBus PostgreSQL indexes differ from the packaged contract.');
+            throw $this->catalogMismatch('indexes', $expectedIndexes, $actualIndexes);
         }
         $indexes->execute(['schema' => $this->schema]);
         $this->assertIndexDefinitions($indexes, $this->catalogIndexDefinitions($catalog));
@@ -466,8 +494,9 @@ final readonly class PostgresSchemaManager
             }
         }
         ksort($actual);
-        if ($actual !== $this->normalizeDefinitions($expected)) {
-            throw new \RuntimeException('MessageBus PostgreSQL ' . $kind . ' definitions differ from the packaged contract.');
+        $normalizedExpected = $this->normalizeDefinitions($expected);
+        if ($actual !== $normalizedExpected) {
+            throw $this->catalogMismatch($kind . ' definitions', $normalizedExpected, $actual);
         }
     }
 
@@ -504,8 +533,32 @@ final readonly class PostgresSchemaManager
         }
         unset($definition);
         if ($actual !== $expected) {
-            throw new \RuntimeException('MessageBus PostgreSQL index definitions differ from the packaged contract.');
+            throw $this->catalogMismatch('index definitions', $expected, $actual);
         }
+    }
+
+    /**
+     * @param array<string, mixed> $expected
+     * @param array<string, mixed> $actual
+     */
+    private function catalogMismatch(string $kind, array $expected, array $actual): \RuntimeException
+    {
+        $missing = array_values(array_diff(array_keys($expected), array_keys($actual)));
+        $unexpected = array_values(array_diff(array_keys($actual), array_keys($expected)));
+        $changed = [];
+        foreach (array_intersect(array_keys($expected), array_keys($actual)) as $key) {
+            if ($expected[$key] !== $actual[$key]) {
+                $changed[] = $key;
+            }
+        }
+
+        return new \RuntimeException(
+            'MessageBus PostgreSQL catalog section "' . $kind
+            . '" does not match the packaged contract. Missing: '
+            . ($missing === [] ? 'none' : implode(', ', $missing))
+            . '. Unexpected: ' . ($unexpected === [] ? 'none' : implode(', ', $unexpected))
+            . '. Changed: ' . ($changed === [] ? 'none' : implode(', ', $changed)) . '.',
+        );
     }
 
     /** @param list<string> $legacyObjects */

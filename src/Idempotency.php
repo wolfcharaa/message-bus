@@ -287,7 +287,11 @@ final readonly class PostgresAtomicIdempotencyBoundary implements AtomicIdempote
                 if ($this->string($existing, 'fingerprint_algorithm') !== $attempt->identity->fingerprint->algorithm
                     || $this->integer($existing, 'fingerprint_version') !== $attempt->identity->fingerprint->version
                     || $this->string($existing, 'fingerprint_digest') !== $attempt->identity->fingerprint->digest) {
-                    throw new \LogicException('Idempotency key conflicts with a different intent.');
+                    throw new \LogicException(
+                        'Idempotency key digest ' . $attempt->identity->key->digest()
+                        . ' for target "' . $attempt->identity->targetId
+                        . '" conflicts with a different intent fingerprint.',
+                    );
                 }
                 if ($this->string($existing, 'state') === 'completed') {
                     $extend = $this->prepare(<<<'SQL'
@@ -306,10 +310,18 @@ final readonly class PostgresAtomicIdempotencyBoundary implements AtomicIdempote
                     return new IdempotencyResult(IdempotencyOutcome::Replayed);
                 }
                 if ($claim->rowCount() !== 1) {
-                    throw new \LogicException('Idempotency execution is already in progress.');
+                    throw new \LogicException(
+                        'Idempotency execution for target "' . $attempt->identity->targetId
+                        . '" and key digest ' . $attempt->identity->key->digest()
+                        . ' is already in progress.',
+                    );
                 }
             } elseif ($claim->rowCount() !== 1) {
-                throw new \RuntimeException('Idempotency claim could not be loaded.');
+                throw new \RuntimeException(
+                    'Idempotency claim for target "' . $attempt->identity->targetId
+                    . '" and key digest ' . $attempt->identity->key->digest()
+                    . ' could not be loaded after insertion.',
+                );
             }
 
             $effect();
@@ -323,7 +335,11 @@ final readonly class PostgresAtomicIdempotencyBoundary implements AtomicIdempote
                 'key_digest' => $attempt->identity->key->digest(),
             ]);
             if ($complete->rowCount() !== 1) {
-                throw new \RuntimeException('Idempotency completion lost its claim.');
+                throw new \RuntimeException(
+                    'Idempotency completion for target "' . $attempt->identity->targetId
+                    . '" and key digest ' . $attempt->identity->key->digest()
+                    . ' lost its claimed record.',
+                );
             }
             $this->pdo->commit();
 

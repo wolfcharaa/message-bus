@@ -165,21 +165,33 @@ final class DefaultMessageBus implements MessageBusContract
         foreach ($this->registry->bindings() as $messageClass => $bindings) {
             foreach ($bindings as $binding) {
                 if (!$this->handlers->has($binding->handlerClass)) {
-                    throw new \InvalidArgumentException('Missing handler service: ' . $binding->handlerClass);
+                    throw new \InvalidArgumentException(
+                        'Missing handler service ' . $binding->handlerClass . ' for binding "' . $binding->id
+                        . '" of message ' . $messageClass . '.',
+                    );
                 }
                 if ($binding->contextClass !== null && !$this->contextFactories->has($binding->contextClass)) {
-                    throw new \InvalidArgumentException('Missing context factory: ' . $binding->contextClass);
+                    throw new \InvalidArgumentException(
+                        'Missing context factory ' . $binding->contextClass . ' for binding "' . $binding->id
+                        . '" of message ' . $messageClass . '.',
+                    );
                 }
                 if ($binding->role === MessageRole::Query || $binding->role === MessageRole::Request) {
                     continue;
                 }
                 $route = $this->routes->route($binding);
                 if ($binding->role === MessageRole::Command && $route->mode !== DeliveryMode::Durable) {
-                    throw new \InvalidArgumentException('Command route must be durable: ' . $messageClass);
+                    throw new \InvalidArgumentException(
+                        'Command binding "' . $binding->id . '" for message ' . $messageClass
+                        . ' requires route mode durable; got ' . $route->mode->value . '.',
+                    );
                 }
                 if ($route->mode === DeliveryMode::Durable) {
                     if (!$this->durable instanceof DurableRuntime || !$this->durable->codecs->canEncode($messageClass)) {
-                        throw new \InvalidArgumentException('Durable message has no codec/runtime: ' . $messageClass);
+                        throw new \InvalidArgumentException(
+                            'Durable binding "' . $binding->id . '" for message ' . $messageClass
+                            . ' requires a configured DurableRuntime and registered encoder.',
+                        );
                     }
                     $this->durable->policies->get($route->policy);
                 }
@@ -206,7 +218,10 @@ final class DefaultMessageBus implements MessageBusContract
                 $message instanceof Query, $message instanceof Request => $this->dispatchSynchronous($message, $metadata),
                 $message instanceof Command => $this->dispatchCommand($message, $metadata),
                 $message instanceof Event => $this->dispatchEvent($message, $metadata),
-                default => throw new \LogicException('Message has no supported role.'),
+                default => throw new \LogicException(
+                    'Message ' . $message::class
+                    . ' has no supported role; implement exactly one of Query, Request, Command or Event.',
+                ),
             };
             $this->observer->observe(new RuntimeEvent(
                 RuntimeEventType::DispatchCompleted,
@@ -256,7 +271,10 @@ final class DefaultMessageBus implements MessageBusContract
     {
         $bindings = $this->registry->handlersFor($message);
         if (\count($bindings) !== 1) {
-            throw new \LogicException('Synchronous messages require exactly one compiled handler.');
+            throw new \LogicException(
+                'Synchronous message ' . $message::class . ' requires exactly one compiled handler; found '
+                . \count($bindings) . '.',
+            );
         }
 
         return $this->invoke($bindings[0], $message, $metadata);

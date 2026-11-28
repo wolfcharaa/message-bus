@@ -129,7 +129,10 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
         $object = [];
         foreach ($values as $key => $value) {
             if (!\is_string($key)) {
-                throw new \UnexpectedValueException('JSON message payload contains a non-string key.');
+                throw new \UnexpectedValueException(
+                    'JSON message payload for ' . $this->messageClass
+                    . ' contains non-string key ' . $key . '.',
+                );
             }
             $object[$key] = $value;
         }
@@ -312,7 +315,10 @@ final readonly class JsonMessageCodec implements MessageCodec
         $values = get_object_vars($decoded);
         foreach (array_keys($values) as $key) {
             if (!\is_string($key)) {
-                throw new \UnexpectedValueException('JSON message payload contains a non-string key.');
+                throw new \UnexpectedValueException(
+                    'JSON message payload for ' . $this->messageClass
+                    . ' contains non-string key ' . $key . '.',
+                );
             }
         }
 

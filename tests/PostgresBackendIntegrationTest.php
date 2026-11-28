@@ -12,29 +12,43 @@ use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresIdempotencyMaintenance;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresWorkerControl;
 use Wolfcharaa\MessageBus\Codec\EncodedPayload;
+use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Context\MessageContext;
 use Wolfcharaa\MessageBus\Delivery\CancellationOutcome;
 use Wolfcharaa\MessageBus\Delivery\ControlActor;
+use Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\Delivery\FailureCategory;
+use Wolfcharaa\MessageBus\Delivery\MaintenanceReport;
+use Wolfcharaa\MessageBus\Delivery\ReplayReceipt;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyAttempt;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentity;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyKey;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyOutcome;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyResult;
 use Wolfcharaa\MessageBus\Idempotency\IntentFingerprint;
 use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Identity\MessageId;
+use Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator;
 use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Middleware\NextHandler;
 use Wolfcharaa\MessageBus\Observability\FailureDiagnostic;
 use Wolfcharaa\MessageBus\Observability\FailureStage;
+use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
+use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration;
+use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportFailed;
+use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport;
+use Wolfcharaa\MessageBus\Tooling\Migration\V6QueueImporter;
 use Wolfcharaa\MessageBus\Worker\WorkerControlOutcome;
+use Wolfcharaa\MessageBus\Worker\WorkerControlReceipt;
 use Wolfcharaa\MessageBus\Worker\WorkerControlScope;
 use Wolfcharaa\MessageBus\Worker\WorkerDesiredState;
+use Wolfcharaa\MessageBus\Worker\WorkerPruneReport;
 use Wolfcharaa\MessageBus\Worker\WorkerStatus;
 use Wolfcharaa\MessageBus\Worker\WorkerStatusFilter;
 
@@ -56,6 +70,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         );
         $this->pdo->exec(<<<'SQL'
             DROP TABLE IF EXISTS message_bus_test_effects CASCADE;
+            DROP TABLE IF EXISTS message_bus__queue_jobs CASCADE;
             DROP TABLE IF EXISTS message_bus__idempotency_records CASCADE;
             DROP TABLE IF EXISTS message_bus__worker_instances CASCADE;
             DROP TABLE IF EXISTS message_bus__worker_control_operations CASCADE;
@@ -195,8 +210,12 @@ final class PostgresBackendIntegrationTest extends TestCase
                 static function (): void {},
             );
             self::fail('A conflicting idempotency intent was accepted.');
-        } catch (\LogicException) {
-            self::addToAssertionCount(1);
+        } catch (\LogicException $failure) {
+            self::assertSame(
+                'Idempotency key digest ' . hash('sha256', 'same-key')
+                . ' for target "test.command" conflicts with a different intent fingerprint.',
+                $failure->getMessage(),
+            );
         }
 
         $rollback = $this->idempotencyAttempt($deliveryId, 'rollback-key', 'rollback-intent');
@@ -246,6 +265,19 @@ final class PostgresBackendIntegrationTest extends TestCase
         $duplicate = $control->pause($scope, 'tester', 'maintenance', 'worker-pause-0001', 0);
         self::assertTrue($duplicate->duplicate);
         self::assertSame($paused->operationId, $duplicate->operationId);
+        $failure = $this->failure(static fn(): WorkerControlReceipt => $control->resume(
+            $scope,
+            'tester',
+            'conflicting operation',
+            'worker-pause-0001',
+            1,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Worker control idempotency key "worker-pause-0001" conflicts with another intent: '
+            . 'requested scope=global, desired_state=running; retained scope=global, desired_state=paused.',
+            $failure->getMessage(),
+        );
         self::assertSame(
             WorkerControlOutcome::RevisionConflict,
             $control->pause($scope, 'tester', 'stale request', 'worker-conflict-0001', 0)->outcome,
@@ -298,6 +330,282 @@ final class PostgresBackendIntegrationTest extends TestCase
         self::assertSame([], $control->statuses());
     }
 
+    public function testPostgresFailuresNameMessageDeliveryStateAndTransactionBoundary(): void
+    {
+        (new PostgresSchemaManager($this->pdo))->migrate();
+        $backend = new PostgresDeliveryBackend($this->pdo, new SequenceIdentities());
+        $deliveryId = new DeliveryId('delivery:error-contract-0001');
+        $messageId = new MessageId('message:error-contract-0001');
+        $first = $this->draft($deliveryId, $messageId, '{"value":1}');
+        $backend->accept($first);
+
+        $collisionId = new DeliveryId('delivery:error-contract-0002');
+        $failure = $this->failure(fn(): DeliveryAcceptance => $backend->accept($this->draft(
+            $collisionId,
+            $messageId,
+            '{"value":2}',
+        )));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'MessageId message:error-contract-0001 already exists with different canonical content.',
+            $failure->getMessage(),
+        );
+        self::assertSame(DeliveryState::Accepted, $backend->status($deliveryId)?->state);
+        self::assertNull($backend->status($collisionId));
+
+        $actor = new ControlActor('tester', 'verify PostgreSQL replay diagnostics');
+        $missing = new DeliveryId('delivery:error-contract-missing');
+        $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
+            $missing,
+            new DeliveryPolicy('replay'),
+            $actor,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Delivery delivery:error-contract-missing cannot be replayed: it is not retained.',
+            $failure->getMessage(),
+        );
+
+        $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
+            $deliveryId,
+            new DeliveryPolicy('replay'),
+            $actor,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Delivery delivery:error-contract-0001 cannot be replayed from state accepted; '
+            . 'expected an unsuccessful terminal state.',
+            $failure->getMessage(),
+        );
+
+        $statement = $this->pdo->prepare(<<<'SQL'
+            UPDATE message_bus__deliveries
+            SET state = :state, finished_at = clock_timestamp()
+            WHERE delivery_id = :delivery_id
+            SQL);
+        $statement->execute(['state' => 'succeeded', 'delivery_id' => $deliveryId->value]);
+        $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
+            $deliveryId,
+            new DeliveryPolicy('replay'),
+            $actor,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Delivery delivery:error-contract-0001 cannot be replayed from state succeeded; '
+            . 'expected an unsuccessful terminal state.',
+            $failure->getMessage(),
+        );
+
+        $statement->execute(['state' => 'outcome_unknown', 'delivery_id' => $deliveryId->value]);
+        $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
+            $deliveryId,
+            new DeliveryPolicy('non-idempotent-replay'),
+            $actor,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Delivery delivery:error-contract-0001 cannot be replayed after outcome_unknown '
+            . 'without an idempotent replay policy.',
+            $failure->getMessage(),
+        );
+        $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
+            $deliveryId,
+            new DeliveryPolicy('safe-replay', idempotent: true),
+            $actor,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Delivery delivery:error-contract-0001 cannot be replayed: '
+            . 'its persisted replay safety window has expired or is disabled.',
+            $failure->getMessage(),
+        );
+
+        $invalidLimits = [
+            [static fn(): MaintenanceReport => $backend->recoverExpired(0), 'Recovery limit must be positive.'],
+            [static fn(): MaintenanceReport => $backend->prune(new \DateTimeImmutable(), 0, false), 'Prune limit must be positive.'],
+            [
+                fn(): MaintenanceReport => (new PostgresIdempotencyMaintenance($this->pdo))->pruneExpired(new \DateTimeImmutable(), 0, false),
+                'Idempotency prune limit must be positive.',
+            ],
+            [
+                fn(): WorkerPruneReport => (new PostgresWorkerControl($this->pdo))->prune(new \DateTimeImmutable(), 0, false),
+                'Worker status prune limit must be positive.',
+            ],
+        ];
+        foreach ($invalidLimits as [$operation, $message]) {
+            $failure = $this->failure($operation);
+            self::assertInstanceOf(\InvalidArgumentException::class, $failure);
+            self::assertSame($message, $failure->getMessage());
+        }
+
+        $this->pdo->beginTransaction();
+
+        try {
+            $transactionFailures = [
+                [
+                    static fn(): MaintenanceReport => $backend->recoverExpired(1),
+                    'Runtime PostgreSQL operations require a connection without an open host transaction.',
+                ],
+                [
+                    fn(): IdempotencyResult => (new PostgresAtomicIdempotencyBoundary($this->pdo))->execute(
+                        $this->idempotencyAttempt($deliveryId, 'transaction-key', 'transaction-intent'),
+                        static function (): void {},
+                    ),
+                    'Atomic idempotency boundary must own its outer transaction.',
+                ],
+                [
+                    fn(): MaintenanceReport => (new PostgresIdempotencyMaintenance($this->pdo))->pruneExpired(new \DateTimeImmutable(), 1, false),
+                    'Idempotency maintenance requires a connection without an open transaction.',
+                ],
+                [
+                    fn(): WorkerControlReceipt => (new PostgresWorkerControl($this->pdo))->pause(
+                        WorkerControlScope::global(),
+                        'tester',
+                        'transaction boundary',
+                        'worker-transaction-0001',
+                    ),
+                    'Worker control mutation requires a connection without an open transaction.',
+                ],
+                [
+                    fn(): WorkerPruneReport => (new PostgresWorkerControl($this->pdo))->prune(new \DateTimeImmutable(), 1, false),
+                    'Worker prune requires a connection without an open transaction.',
+                ],
+            ];
+            foreach ($transactionFailures as [$operation, $message]) {
+                $failure = $this->failure($operation);
+                self::assertInstanceOf(\LogicException::class, $failure);
+                self::assertSame($message, $failure->getMessage());
+                self::assertTrue($this->pdo->inTransaction());
+            }
+        } finally {
+            $this->pdo->rollBack();
+        }
+    }
+
+    public function testSchemaValidationNamesExactChangedMigrationAndCatalogArea(): void
+    {
+        $schema = new PostgresSchemaManager($this->pdo);
+        $schema->migrate();
+        $query = $this->pdo->query(<<<'SQL'
+            SELECT component, migration_id, artifact_checksum
+            FROM message_bus__schema_migrations
+            ORDER BY applied_at, component, migration_id
+            LIMIT 1
+            SQL);
+        self::assertInstanceOf(\PDOStatement::class, $query);
+        $row = $query->fetch(\PDO::FETCH_ASSOC);
+        self::assertIsArray($row);
+        self::assertIsString($row['component']);
+        self::assertIsString($row['migration_id']);
+        self::assertIsString($row['artifact_checksum']);
+        $key = $row['component'] . ':' . $row['migration_id'];
+        $expectedChecksum = $row['artifact_checksum'];
+        $update = $this->pdo->prepare(<<<'SQL'
+            UPDATE message_bus__schema_migrations
+            SET artifact_checksum = :checksum
+            WHERE component = :component AND migration_id = :migration_id
+            SQL);
+        $update->execute([
+            'checksum' => 'tampered',
+            'component' => $row['component'],
+            'migration_id' => $row['migration_id'],
+        ]);
+        $failure = $this->failure(static fn() => $schema->validate());
+        self::assertInstanceOf(\RuntimeException::class, $failure);
+        self::assertSame(
+            'MessageBus migration "' . $key . '" checksum mismatch: expected '
+            . $expectedChecksum . '; got tampered.',
+            $failure->getMessage(),
+        );
+        $update->execute([
+            'checksum' => $expectedChecksum,
+            'component' => $row['component'],
+            'migration_id' => $row['migration_id'],
+        ]);
+        $schema->validate();
+
+        $this->pdo->exec('DROP INDEX message_bus__deliveries_claim_idx');
+        $failure = $this->failure(static fn() => $schema->validateCatalog());
+        self::assertInstanceOf(\RuntimeException::class, $failure);
+        self::assertSame(
+            'MessageBus PostgreSQL catalog section "indexes" does not match the packaged contract. Missing: none. '
+            . 'Unexpected: none. Changed: message_bus__deliveries.',
+            $failure->getMessage(),
+        );
+    }
+
+    public function testV6ImporterWrapsMalformedRowWithoutLosingItsIdentityOrCause(): void
+    {
+        (new PostgresSchemaManager($this->pdo))->migrate();
+        $this->pdo->exec(<<<'SQL'
+            CREATE TABLE message_bus__queue_jobs (
+                id bigint PRIMARY KEY,
+                status text NOT NULL,
+                updated_at timestamptz NOT NULL,
+                serialized_envelope text NOT NULL
+            )
+            SQL);
+        $insert = $this->pdo->prepare(<<<'SQL'
+            INSERT INTO message_bus__queue_jobs (id, status, updated_at, serialized_envelope)
+            VALUES (:id, :status, clock_timestamp(), :serialized_envelope)
+            SQL);
+        $insert->execute([
+            'id' => 42,
+            'status' => 'pending',
+            'serialized_envelope' => '[]',
+        ]);
+        $backend = new PostgresDeliveryBackend($this->pdo);
+        $importer = new V6QueueImporter(
+            $this->pdo,
+            $backend,
+            new CompiledRegistry([], 'fingerprint'),
+            new MessageCodecs([], []),
+            new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+            new RandomIdentityGenerator(),
+            new V6ImportConfiguration([], []),
+        );
+        $failure = $this->failure(static fn(): V6ImportReport => $importer->import(
+            new \DateTimeImmutable('2000-01-01T00:00:00+00:00'),
+            10,
+            false,
+        ));
+        self::assertInstanceOf(V6ImportFailed::class, $failure);
+        self::assertSame('42', $failure->legacyQueueJobId);
+        self::assertSame(
+            'V6 queue row 42 cannot be imported: '
+            . 'Legacy serialized_envelope must be a JSON object.',
+            $failure->getMessage(),
+        );
+        self::assertInstanceOf(\UnexpectedValueException::class, $failure->getPrevious());
+        self::assertSame(
+            'Legacy serialized_envelope must be a JSON object.',
+            $failure->getPrevious()->getMessage(),
+        );
+        $mappingCount = $this->pdo->query('SELECT count(*) FROM message_bus__legacy_delivery_map');
+        self::assertInstanceOf(\PDOStatement::class, $mappingCount);
+        self::assertSame(
+            '0',
+            (string) $mappingCount->fetchColumn(),
+        );
+
+        $this->pdo->exec('TRUNCATE message_bus__queue_jobs');
+        $insert->execute([
+            'id' => 43,
+            'status' => 'running',
+            'serialized_envelope' => '{}',
+        ]);
+        $failure = $this->failure(static fn(): V6ImportReport => $importer->import(
+            new \DateTimeImmutable('2000-01-01T00:00:00+00:00'),
+            10,
+            false,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'V6 import is blocked while running legacy jobs exist.',
+            $failure->getMessage(),
+        );
+    }
+
     private function acceptDelivery(DeliveryId $deliveryId): void
     {
         (new PostgresDeliveryBackend($this->pdo, new SequenceIdentities()))->accept(new DeliveryDraft(
@@ -317,6 +625,25 @@ final class PostgresBackendIntegrationTest extends TestCase
         ));
     }
 
+    private function draft(DeliveryId $deliveryId, MessageId $messageId, string $payload): DeliveryDraft
+    {
+        return new DeliveryDraft(
+            $deliveryId,
+            new MessageMetadata(
+                $messageId,
+                new CorrelationId('correlation:' . substr(hash('sha256', $deliveryId->value), 0, 24)),
+                null,
+                new \DateTimeImmutable('2026-11-28T10:00:00+00:00'),
+            ),
+            new EncodedPayload('test.command', 1, 'json', $payload),
+            'test.command',
+            'TestHandler',
+            '__invoke',
+            'default',
+            new DeliveryPolicy('integration'),
+        );
+    }
+
     private function idempotencyAttempt(
         DeliveryId $deliveryId,
         string $key,
@@ -331,6 +658,18 @@ final class PostgresBackendIntegrationTest extends TestCase
             $deliveryId,
             new \DateTimeImmutable('2099-01-01T00:00:00+00:00'),
         );
+    }
+
+    /** @param callable(): mixed $operation */
+    private function failure(callable $operation): \Throwable
+    {
+        try {
+            $operation();
+        } catch (\Throwable $failure) {
+            return $failure;
+        }
+
+        self::fail('Expected operation to fail.');
     }
 }
 

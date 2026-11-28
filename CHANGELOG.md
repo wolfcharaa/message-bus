@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Made composition, codec, idempotency, replay, worker-control, schema, and
+  migration failures name the exact message, binding, target, delivery,
+  migration, catalog area, expected state, and observed state involved.
+- Added exact-message negative-path contracts for middleware resolution,
+  registry artifacts, bus composition, codecs, in-memory replay, public value
+  objects, PostgreSQL transaction boundaries, schema drift, and the v6 importer.
+- Continued to rethrow application and DI-container failures unchanged while
+  retaining original causes in the documented aggregate and migration errors.
+
 ## 7.0.0-beta.3 — 2026-11-28
 
 - Restored the handler interceptor model as one deterministic chain: global

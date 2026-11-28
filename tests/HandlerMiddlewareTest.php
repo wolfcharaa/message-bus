@@ -26,6 +26,8 @@ use Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares;
 use Wolfcharaa\MessageBus\Middleware\NextHandler;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
+use Wolfcharaa\MessageBus\Registry\HandlerBinding;
+use Wolfcharaa\MessageBus\Registry\MessageRole;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
 use Wolfcharaa\MessageBus\Routing\DeliveryMode;
@@ -262,6 +264,69 @@ final class HandlerMiddlewareTest extends TestCase
         self::assertSame($registry->fingerprint, $restored->fingerprint);
     }
 
+    public function testInvalidMiddlewareConfigurationNamesItsExactOwnerAndPosition(): void
+    {
+        try {
+            /** @phpstan-ignore argument.type */
+            new DeliveryPolicy('invalid-policy', middleware: [\stdClass::class]);
+            self::fail('Invalid policy middleware was accepted.');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertSame(
+                'DeliveryPolicy "invalid-policy" middleware[0] must be an autoloadable class implementing '
+                . HandlerMiddleware::class . '; got "stdClass".',
+                $failure->getMessage(),
+            );
+        }
+
+        try {
+            /** @phpstan-ignore argument.type */
+            new HandlerMiddlewares([new \stdClass()]);
+            self::fail('Invalid global middleware was accepted.');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertSame(
+                'Global handler middleware[0] must implement ' . HandlerMiddleware::class . '; got stdClass.',
+                $failure->getMessage(),
+            );
+        }
+    }
+
+    public function testResolverTypeMismatchNamesBindingMiddlewareAndActualServiceType(): void
+    {
+        $binding = new HandlerBinding(
+            'query.middleware-type',
+            MiddlewareQuery::class,
+            MessageRole::Query,
+            MiddlewareQueryHandler::class,
+            '__invoke',
+            null,
+            null,
+            [DeclaredMiddleware::class],
+        );
+        $services = new class implements HandlerServiceResolver {
+            public function get(string $class): \stdClass
+            {
+                return new \stdClass();
+            }
+
+            public function has(string $class): bool
+            {
+                return true;
+            }
+        };
+
+        try {
+            (new HandlerMiddlewares())->for($binding, $services);
+            self::fail('Middleware resolver type mismatch was accepted.');
+        } catch (\LogicException $failure) {
+            self::assertSame(
+                'Application service resolver returned stdClass for handler middleware '
+                . DeclaredMiddleware::class . ' on binding query.middleware-type; expected an instance of '
+                . HandlerMiddleware::class . '.',
+                $failure->getMessage(),
+            );
+        }
+    }
+
     /** @param list<class-string> $classes */
     private function registry(array $classes): CompiledRegistry
     {
@@ -379,6 +444,15 @@ final readonly class LocalMiddleware implements HandlerMiddleware
         $this->trace->entries[] = 'local.after';
 
         return $result;
+    }
+}
+
+/** @implements HandlerMiddleware<mixed> */
+final readonly class DeclaredMiddleware implements HandlerMiddleware
+{
+    public function process(object $message, MessageContext $context, NextHandler $next): mixed
+    {
+        return $next->handle();
     }
 }
 

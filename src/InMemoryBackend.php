@@ -62,7 +62,7 @@ final class InMemoryDeliveryBackend implements DurableDeliveryBackend
     {
         $key = $delivery->deliveryId->value;
         if (isset($this->deliveries[$key])) {
-            throw new \LogicException('Delivery identity already exists.');
+            throw new \LogicException('Delivery ' . $key . ' already exists.');
         }
         $this->deliveries[$key] = $delivery;
         $this->acceptedAt[$key] = $this->clock->now();
@@ -251,20 +251,32 @@ final class InMemoryDeliveryBackend implements DurableDeliveryBackend
         $original = $this->deliveries[$key] ?? null;
         $status = $this->statuses[$key] ?? null;
         if (!$original instanceof DeliveryDraft || !$status instanceof DeliveryStatus || !$status->state->isTerminal()) {
-            throw new \LogicException('Only a retained terminal delivery can be replayed.');
+            throw new \LogicException(
+                'Delivery ' . $key . ' cannot be replayed: no retained terminal delivery exists.',
+            );
         }
         if ($status->state === DeliveryState::Succeeded) {
-            throw new \LogicException('A successful delivery cannot be operationally replayed.');
+            throw new \LogicException(
+                'Delivery ' . $key . ' cannot be replayed: successful deliveries are immutable.',
+            );
         }
         if ($status->state === DeliveryState::OutcomeUnknown && !$policy->idempotent) {
-            throw new \LogicException('Outcome-unknown delivery requires an idempotent replay policy.');
+            throw new \LogicException(
+                'Delivery ' . $key
+                . ' cannot be replayed after outcome_unknown without an idempotent replay policy.',
+            );
         }
         if ($status->state === DeliveryState::OutcomeUnknown) {
             $acceptedAt = $this->acceptedAt[$key]
-                ?? throw new \LogicException('Retained delivery has no acceptance timestamp.');
+                ?? throw new \LogicException(
+                    'Retained delivery ' . $key . ' has no acceptance timestamp required for replay safety.',
+                );
             if ($original->policy->replayWindowSeconds < 1
                 || $acceptedAt->modify('+' . $original->policy->replayWindowSeconds . ' seconds') < $this->clock->now()) {
-                throw new \LogicException('Outcome-unknown delivery is outside its persisted replay safety window.');
+                throw new \LogicException(
+                    'Delivery ' . $key
+                    . ' cannot be replayed: its persisted replay safety window has expired or is disabled.',
+                );
             }
         }
 
