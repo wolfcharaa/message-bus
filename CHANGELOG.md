@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.0-beta.8 — 2026-11-30
 
 - Expanded all six advanced SPI guides in RU/EN into complete choose,
   implement/place, register, invoke, observe, and verify journeys for custom
