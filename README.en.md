@@ -83,9 +83,11 @@ replaced by a library error. Standard durable codecs can be built with
 `MessageCodecs::fromRegistry($registry)`, and MessageBus commands can be added
 to an existing Symfony `Application` through the `Console::register*()` methods.
 Before starting producers/workers, register the read-only
-`Console::registerDoctor()` command and verify version, artifact/build identity,
-schema, and live-worker compatibility; see the
-[doctor guide](docs/en/operations/doctor.md) for its output and exit codes.
+`Console::registerDoctor()` command, pass the expected release build ID, and
+verify version, artifact/build identity, the complete runtime plan, schema, and
+live-worker compatibility. A release gate must exit with code `0` and overall
+`status: pass`; see the [doctor guide](docs/en/operations/doctor.md) for its
+output and exit codes.
 
 ## Contract
 
@@ -114,9 +116,13 @@ schema, and live-worker compatibility; see the
   [diagnostic troubleshooting guide](docs/en/guides/troubleshooting-diagnostics.md),
   then look up the exact `MBR`, `MBC`, `MBD`, or `MBCLI` code in the
   [diagnostics reference](docs/en/reference/diagnostics.md).
+- Unknown runtime failures are retryable by default. Before external effects,
+  configure an application
+  [FailureClassifier](docs/en/guides/failure-classification.md), retry budget,
+  and an atomic idempotency boundary.
 
-The capability map and next tasks live in the
-[English documentation](docs/en/reference/capability-map.md); the Russian
+The complete guide and reference index lives in the
+[English documentation](docs/en/README.md); the Russian
 edition starts at [README.md](README.md). The stable-v6 transition is documented
 in the [migration guide](docs/en/migration/v6-to-v7.md); there are intentionally
 no compatibility shims for Envelope, Flow, or queue internals.

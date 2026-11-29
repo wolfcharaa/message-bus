@@ -41,7 +41,11 @@ foreach (array_keys($classMap) as $name) {
         continue;
     }
 
-    $symbols[] = symbol($reflection, $matches[1], $documentation);
+    $symbol = symbol($reflection, $matches[1], $documentation);
+    if ($symbol['summary'] === '') {
+        $errors[] = $name . ' has an empty public API summary.';
+    }
+    $symbols[] = $symbol;
 }
 
 usort($symbols, static fn(array $left, array $right): int => $left['name'] <=> $right['name']);
@@ -181,11 +185,13 @@ function methodSignature(ReflectionMethod $method): string
     }
 
     return sprintf(
-        '%s%s(%s): %s',
+        '%s%s(%s)%s',
         $method->isStatic() ? 'static ' : '',
         $method->getName(),
         implode(', ', $parameters),
-        type($method->getReturnType(), $declaringClass),
+        $method->isConstructor() || $method->isDestructor()
+            ? ''
+            : ': ' . type($method->getReturnType(), $declaringClass),
     );
 }
 

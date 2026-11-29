@@ -45,9 +45,14 @@ use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 use Wolfcharaa\MessageBus\Worker\ForkResourceReset;
 use Wolfcharaa\MessageBus\Worker\PcntlWorkerSupervisor;
 use Wolfcharaa\MessageBus\Worker\ResettingChildExecutionFactory;
+use Wolfcharaa\MessageBus\Worker\WorkerControlOperations;
+use Wolfcharaa\MessageBus\Worker\WorkerControlScope;
+use Wolfcharaa\MessageBus\Worker\WorkerControlState;
+use Wolfcharaa\MessageBus\Worker\WorkerDesiredState;
 use Wolfcharaa\MessageBus\Worker\WorkerProcessSystem;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
 use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
+use Wolfcharaa\MessageBus\Worker\WorkerStatus;
 
 #[Group('process')]
 final class PcntlWorkerSupervisorTest extends TestCase
@@ -296,6 +301,136 @@ final class PcntlWorkerSupervisorTest extends TestCase
         self::assertSame(FailureStage::WorkerFork, $status->lastFailure?->stage);
     }
 
+    public function testSupervisorReportsAStoppedWorkerAfterGracefulChildReap(): void
+    {
+        $process = new LifecycleProcessSystem(gracefulReap: true);
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses);
+
+        $supervisor->run(
+            $this->lifecycleProfile(),
+            static fn(): bool => $process->forks > 0,
+        );
+
+        self::assertSame([], $process->signals);
+        self::assertNotEmpty($statuses);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('stopped', $lastStatus->state);
+        self::assertSame(0, $lastStatus->activeAttempts);
+    }
+
+    public function testCancellationTerminatesAndReapsTheChildWithoutEscalation(): void
+    {
+        $process = new LifecycleProcessSystem(reapAfterSignal: SIGTERM);
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses, cancellationRequested: true);
+
+        $supervisor->run(
+            $this->lifecycleProfile(),
+            static fn(): bool => $process->signals !== [],
+        );
+
+        self::assertSame([[4_321, SIGTERM]], $process->signals);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('stopped', $lastStatus->state);
+        self::assertSame(0, $lastStatus->activeAttempts);
+    }
+
+    public function testSupervisorEscalatesFromTermToKillAndReapsBeforeStoppedReport(): void
+    {
+        $process = new LifecycleProcessSystem(reapAfterSignal: SIGKILL);
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses);
+
+        $supervisor->run(
+            $this->lifecycleProfile(),
+            static fn(): bool => $process->forks > 0,
+        );
+
+        self::assertSame([[4_321, SIGTERM], [4_321, SIGKILL]], $process->signals);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('stopped', $lastStatus->state);
+        self::assertSame(0, $lastStatus->activeAttempts);
+    }
+
+    public function testSupervisorFailsExplicitlyWhenKilledChildCannotBeReaped(): void
+    {
+        $process = new LifecycleProcessSystem();
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses);
+
+        try {
+            $supervisor->run(
+                $this->lifecycleProfile(),
+                static fn(): bool => $process->forks > 0,
+            );
+            self::fail('An unreaped child was reported as a clean supervisor stop.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame(
+                'MessageBus worker supervisor could not reap child process IDs after SIGKILL: 4321.',
+                $failure->getMessage(),
+            );
+        }
+
+        self::assertSame([[4_321, SIGTERM], [4_321, SIGKILL]], $process->signals);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('failed', $lastStatus->state);
+        self::assertSame(1, $lastStatus->activeAttempts);
+        self::assertNotNull($lastStatus->stoppedAt);
+    }
+
+    /** @param list<WorkerStatus> $statuses */
+    private function lifecycleSupervisor(
+        LifecycleProcessSystem $process,
+        array &$statuses,
+        bool $cancellationRequested = false,
+    ): PcntlWorkerSupervisor {
+        $backend = self::createStub(DurableDeliveryBackend::class);
+        $backend->method('claim')->willReturn($this->claimedDelivery('supervisor-lifecycle'));
+        $backend->method('cancellationRequested')->willReturn($cancellationRequested);
+        $backend->method('heartbeat')->willReturn(true);
+        [$runtime, $childFactory] = $this->minimalWorkerRuntime($backend);
+        $control = self::createStub(WorkerControlOperations::class);
+        $control->method('state')->willReturnCallback(
+            static fn(WorkerControlScope $scope): WorkerControlState => new WorkerControlState(
+                $scope,
+                WorkerDesiredState::Running,
+                0,
+                new \DateTimeImmutable('2026-11-29T10:00:00+00:00'),
+            ),
+        );
+        $control->method('report')->willReturnCallback(static function (WorkerStatus $status) use (&$statuses): void {
+            $statuses[] = $status;
+        });
+
+        return new PcntlWorkerSupervisor(
+            $runtime,
+            $childFactory,
+            $control,
+            process: $process,
+        );
+    }
+
+    private function lifecycleProfile(): WorkerProfile
+    {
+        return new WorkerProfile(
+            TestWorkerProfile::Default,
+            pollMicroseconds: 100_000,
+            heartbeatMicroseconds: 10_000_000,
+            shutdownGraceSeconds: 1,
+            forceKillGraceSeconds: 1,
+        );
+    }
+
+    /** @param list<WorkerStatus> $statuses */
+    private function lastStatus(array $statuses): WorkerStatus
+    {
+        $status = array_pop($statuses);
+        self::assertInstanceOf(WorkerStatus::class, $status);
+
+        return $status;
+    }
+
     /** @return array{DeliveryWorkerRuntime, ResettingChildExecutionFactory} */
     private function minimalWorkerRuntime(DurableDeliveryBackend $backend): array
     {
@@ -415,6 +550,70 @@ final class ForkFailureProcessSystem implements WorkerProcessSystem
     }
 
     public function signal(int $pid, int $signal): void {}
+
+    public function sleep(int $microseconds): void
+    {
+        $this->time += $microseconds / 1_000_000;
+    }
+
+    public function monotonicTime(): float
+    {
+        return $this->time;
+    }
+
+    public function host(): string
+    {
+        return 'test-host';
+    }
+}
+
+final class LifecycleProcessSystem implements WorkerProcessSystem
+{
+    public int $forks = 0;
+
+    /** @var list<array{int, int}> */
+    public array $signals = [];
+
+    private float $time = 1.0;
+
+    public function __construct(
+        private readonly bool $gracefulReap = false,
+        private readonly ?int $reapAfterSignal = null,
+    ) {}
+
+    public function available(): bool
+    {
+        return true;
+    }
+
+    public function installStopSignals(callable $stop): void {}
+
+    public function fork(): int
+    {
+        ++$this->forks;
+
+        return 4_321;
+    }
+
+    public function currentPid(): int
+    {
+        return 1_234;
+    }
+
+    public function waitNoHang(int $pid): bool
+    {
+        if ($this->gracefulReap) {
+            return true;
+        }
+
+        return $this->reapAfterSignal !== null
+            && \in_array([$pid, $this->reapAfterSignal], $this->signals, true);
+    }
+
+    public function signal(int $pid, int $signal): void
+    {
+        $this->signals[] = [$pid, $signal];
+    }
 
     public function sleep(int $microseconds): void
     {

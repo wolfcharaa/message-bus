@@ -1,6 +1,6 @@
 ---
 doc_id: migration.v6-to-v7
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Migrating v6 to v7
@@ -46,8 +46,11 @@ V7 is an intentional breaking redesign with no shims for Envelope, Flow, executi
 - Beta.6 makes persisted codec compatibility fail
   closed. Custom `MessageCodec` implementations must add `codecId()` and
   `compatibilityFingerprint()`. The built-in PHP-native fingerprint moves to
-  schema 2 and rejects active serialization/destruction hooks. Drain or
-  explicitly migrate retained beta.5 native rows before rollout; a beta.5
-  fingerprint is not silently accepted as schema 2.
+  schema 2 and rejects active serialization/destruction hooks. Stop producers
+  and drain pending/running beta.5 native rows before rollout. A blind
+  fingerprint rewrite is unsupported: unfinished work which must survive is
+  decoded by the application under the old version and republished with a
+  reconciliation report before switching decoders. Terminal beta.5 rows remain
+  history, not replay sources under beta.6+.
 
 Exact signatures are listed in the [public API](../reference/public-api.md); if they conflict, the source manifest is normative.

@@ -11,6 +11,7 @@ $expected = [
     'idempotency' => 'executed,replayed,1',
     'observer' => 'dispatch_started,dispatch_completed',
     'composer-discovery' => '1 message, 2 declarations',
+    'failure-classifier' => 'terminal,retryable,classifier_error',
 ];
 
 foreach ($expected as $scenario => $output) {

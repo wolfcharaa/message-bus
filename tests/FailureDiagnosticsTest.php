@@ -13,6 +13,7 @@ use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Codec\EncodedPayload;
 use Wolfcharaa\MessageBus\Codec\JsonMessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
+use Wolfcharaa\MessageBus\Codec\PayloadLimits;
 use Wolfcharaa\MessageBus\Context\CancellationSignal;
 use Wolfcharaa\MessageBus\Context\MessageContext;
 use Wolfcharaa\MessageBus\Context\MessageContextFactories;
@@ -45,6 +46,7 @@ use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
 use Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
 use Wolfcharaa\MessageBus\HandlerServices;
@@ -150,6 +152,30 @@ final class FailureDiagnosticsTest extends TestCase
         self::assertInstanceOf(PayloadCodecMismatch::class, $previous);
         self::assertSame('json', $previous->expectedCodec);
         self::assertSame('php-native', $previous->actualCodec);
+    }
+
+    public function testMbd101PersistsPayloadLimitFailureWithoutCallingTheDecoder(): void
+    {
+        $codec = new JsonMessageCodec(DiagnosticCommand::class);
+        $fixture = $this->workerFixture(codecs: new MessageCodecs(
+            [DiagnosticCommand::class => $codec],
+            ['diagnostic.command' => [1 => $codec]],
+            new PayloadLimits(maximumBytes: 1),
+        ));
+
+        self::assertSame(WorkerIteration::Failed, $fixture->worker->execute($fixture->claim));
+        $this->assertSettledFailure(
+            $fixture,
+            FailureStage::PayloadDecode,
+            IncompatibleDeliveryFailure::class,
+            PayloadSizeExceeded::class,
+        );
+        self::assertSame(FailureCategory::Incompatible, $fixture->backend->settledCategory);
+        $previous = $fixture->failures->records[0]['failure']->getPrevious();
+        self::assertInstanceOf(PayloadSizeExceeded::class, $previous);
+        self::assertSame(1, $previous->maximumBytes);
+        self::assertSame(17, $previous->actualBytes);
+        self::assertStringContainsString('decoder was not invoked', $previous->getMessage());
     }
 
     public function testMbd102TargetResolutionFailureNamesPersistedTargetMismatch(): void

@@ -16,28 +16,36 @@ use Wolfcharaa\MessageBus\Receipt\PublicationReceipt;
 interface Message {}
 
 /**
- *  @template-covariant TResult
+ * Immediate read message whose single handler returns TResult.
+ *
+ * @template-covariant TResult
  * @extends Message<TResult>
  * @api application
  */
 interface Query extends Message {}
 
 /**
- *  @template-covariant TResult
+ * Immediate request message whose single handler returns TResult.
+ *
+ * @template-covariant TResult
  * @extends Message<TResult>
  * @api application
  */
 interface Request extends Message {}
 
 /**
- *  @extends Message<CommandReceipt>
+ * Durable command accepted for exactly one compiled target.
+ *
+ * @extends Message<CommandReceipt>
  *
  * @api application
  */
 interface Command extends Message {}
 
 /**
- *  @extends Message<PublicationReceipt>
+ * Published event with independently inline or durable subscriptions.
+ *
+ * @extends Message<PublicationReceipt>
  *
  * @api application
  */
@@ -305,6 +313,37 @@ final class PayloadObjectGraphMismatch extends \UnexpectedValueException
     private function fingerprint(?string $fingerprint): string
     {
         return $fingerprint === null ? 'none' : '"' . $fingerprint . '"';
+    }
+}
+
+/**
+ * Encoded payload exceeded the application-configured durable byte boundary.
+ *
+ * Codec code has not received persisted bytes when this exception is raised
+ * during decode. Encode failures happen before a delivery can be accepted.
+ *
+ * @api application
+ */
+final class PayloadSizeExceeded extends \LengthException
+{
+    public function __construct(
+        public readonly string $operation,
+        public readonly string $messageName,
+        public readonly int $payloadVersion,
+        public readonly int $maximumBytes,
+        public readonly int $actualBytes,
+    ) {
+        parent::__construct(\sprintf(
+            'Payload %s size limit exceeded for message "%s" v%d: maximum %d bytes, got %d bytes; %s.',
+            $this->operation,
+            $this->messageName,
+            $this->payloadVersion,
+            $this->maximumBytes,
+            $this->actualBytes,
+            $this->operation === 'decode'
+                ? 'decoder was not invoked'
+                : 'delivery was not accepted',
+        ));
     }
 }
 

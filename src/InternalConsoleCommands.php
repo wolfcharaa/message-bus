@@ -18,13 +18,17 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryStatus;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Internal\LibraryVersion;
+use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Registry\RegistryClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
 use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
+use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
+use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
 use Wolfcharaa\MessageBus\Worker\PcntlWorkerSupervisor;
 use Wolfcharaa\MessageBus\Worker\WorkerControlOperations;
 use Wolfcharaa\MessageBus\Worker\WorkerControlOutcome;
@@ -298,6 +302,8 @@ final class DoctorCommand extends JsonCommand
         private readonly ?PostgresSchemaManager $schema = null,
         private readonly ?WorkerControlOperations $control = null,
         private readonly int $workerStaleAfterSeconds = 30,
+        private readonly ?string $expectedApplicationBuildId = null,
+        private readonly ?IdempotencyRuntime $idempotency = null,
         private readonly RegistryArtifactStore $store = new RegistryArtifactStore(),
     ) {
         parent::__construct();
@@ -314,10 +320,16 @@ final class DoctorCommand extends JsonCommand
         $failed = false;
         $warning = false;
         $artifact = null;
+        $registry = null;
         $registrySection = [];
 
         try {
             $artifact = $this->store->load($this->artifactPath);
+            if ($this->expectedApplicationBuildId !== null) {
+                $artifact->assertApplicationBuildId($this->expectedApplicationBuildId);
+            } else {
+                $warning = true;
+            }
             $registry = $artifact->registry();
             $messagesByRole = array_fill_keys(['query', 'request', 'command', 'event'], 0);
             $handlersByRole = $messagesByRole;
@@ -335,6 +347,8 @@ final class DoctorCommand extends JsonCommand
                 'fingerprint' => $artifact->registryFingerprint,
                 'content_hash' => $artifact->contentHash,
                 'build_id' => $artifact->applicationBuildId,
+                'expected_build_id' => $this->expectedApplicationBuildId,
+                'release_identity_verified' => $this->expectedApplicationBuildId !== null,
                 'messages' => \count($registry->bindings()),
                 'handlers' => array_sum($handlersByRole),
                 'messages_by_role' => $messagesByRole,
@@ -345,6 +359,9 @@ final class DoctorCommand extends JsonCommand
             $registrySection = [
                 'status' => 'fail',
                 'artifact_path' => $this->artifactPath,
+                'build_id' => $artifact?->applicationBuildId,
+                'expected_build_id' => $this->expectedApplicationBuildId,
+                'release_identity_verified' => false,
                 ...$this->failurePayload(
                     $failure,
                     'doctor.registry',
@@ -352,6 +369,40 @@ final class DoctorCommand extends JsonCommand
                     $this->artifactPath,
                 ),
             ];
+        }
+
+        $runtimeConfigurationSection = ['status' => 'not_checked', 'diagnostics' => []];
+        if ($registry instanceof CompiledRegistry) {
+            try {
+                $diagnostics = (new RuntimeConfigurationRule(
+                    DeliveryRoutes::fromRegistry($registry),
+                    $this->policies,
+                    $this->profiles,
+                    $this->idempotency,
+                ))->validate($registry);
+                $runtimeConfigurationSection = [
+                    'status' => $diagnostics === [] ? 'pass' : 'fail',
+                    'diagnostics' => array_map(
+                        static fn(RegistryDiagnostic $diagnostic): array => $diagnostic->normalized(),
+                        $diagnostics,
+                    ),
+                ];
+                if ($diagnostics !== []) {
+                    $failed = true;
+                }
+            } catch (\Throwable $failure) {
+                $failed = true;
+                $runtimeConfigurationSection = [
+                    'status' => 'fail',
+                    'diagnostics' => [],
+                    ...$this->failurePayload(
+                        $failure,
+                        'doctor.runtime_configuration',
+                        'registry_artifact',
+                        $this->artifactPath,
+                    ),
+                ];
+            }
         }
 
         $schemaSection = ['status' => 'not_configured'];
@@ -453,6 +504,7 @@ final class DoctorCommand extends JsonCommand
             'ready' => !$failed,
             'library' => ['version' => LibraryVersion::CURRENT],
             'registry' => $registrySection,
+            'runtime_configuration' => $runtimeConfigurationSection,
             'delivery' => [
                 'profiles' => $this->profiles->references(),
                 'policies' => $this->policies->references(),

@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Extended `doctor` into a fail-closed release preflight: it can verify the
+  expected application build ID and validates registry-derived routes against
+  the exact profile, policy, and idempotency catalogs before producers or
+  workers start.
+- Added application-owned `PayloadLimits` for encoded byte size and JSON/native
+  decode depth, with typed `PayloadSizeExceeded` failures raised before durable
+  acceptance or decoder invocation.
+- Added deterministic supervisor lifecycle coverage for graceful reap,
+  cancellation, TERM-to-KILL escalation, and unreaped children; a supervisor
+  now reports `failed` and throws instead of declaring an unreaped child cleanly
+  stopped.
+- Made the orchestration and codec/upcaster examples self-contained, added a
+  complete `FailureClassifier` example and bilingual guide, and made every
+  documentation page reachable from locale indexes.
+- Replaced the ambiguous beta.5 native-payload “migration” wording with a
+  concrete stop, drain, republish, reconcile, and cutover contract that forbids
+  rewriting persisted compatibility fingerprints.
+- Tightened generated API quality by requiring a summary for every public
+  symbol and corrected constructor signatures, while making the distribution
+  checker use the active Composer/PHP toolchain instead of fixed system paths.
+
 ## 7.0.0-beta.6 — 2026-11-29
 
 - Made persisted codec compatibility fail closed before decoder invocation:

@@ -6,7 +6,16 @@ $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 $version = \Wolfcharaa\MessageBus\Internal\LibraryVersion::CURRENT;
 $archiveName = 'message-bus-' . $version;
-$composerPhp = is_file('/usr/bin/php8.4') ? '/usr/bin/php8.4' : PHP_BINARY;
+$composerBinary = getenv('COMPOSER_BINARY');
+$composerCommand = static function () use ($composerBinary): array {
+    if (\is_string($composerBinary) && $composerBinary !== '') {
+        return \is_file($composerBinary)
+            ? [PHP_BINARY, $composerBinary]
+            : [$composerBinary];
+    }
+
+    return ['composer'];
+};
 $temporary = sys_get_temp_dir() . '/message-bus-archive-' . bin2hex(random_bytes(6));
 if (!mkdir($temporary, 0775, true)) {
     throw new RuntimeException('Cannot create archive workspace.');
@@ -14,8 +23,7 @@ if (!mkdir($temporary, 0775, true)) {
 
 try {
     run([
-        $composerPhp,
-        '/usr/bin/composer',
+        ...$composerCommand(),
         'archive',
         '--format=zip',
         '--file=' . $archiveName,
@@ -135,8 +143,7 @@ try {
         'config' => ['allow-plugins' => false],
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
     run([
-        $composerPhp,
-        '/usr/bin/composer',
+        ...$composerCommand(),
         'update',
         '--no-dev',
         '--no-interaction',

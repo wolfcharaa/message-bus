@@ -8,7 +8,11 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
 use Wolfcharaa\MessageBus\Adapter\Symfony\Console;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
+use Wolfcharaa\MessageBus\Attribute\MessageName;
+use Wolfcharaa\MessageBus\Attribute\Payload;
+use Wolfcharaa\MessageBus\Contract\Command;
 use Wolfcharaa\MessageBus\Contract\Query;
 use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
@@ -282,6 +286,7 @@ final class ConsoleTest extends TestCase
                 new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
                 new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
                 control: $control,
+                expectedApplicationBuildId: 'release-1',
             );
             $tester = new CommandTester($application->find('doctor'));
 
@@ -295,6 +300,7 @@ final class ConsoleTest extends TestCase
             $delivery = $this->arrayAt($payload, 'delivery');
             $schemaState = $this->arrayAt($payload, 'schema_state');
             $workers = $this->arrayAt($payload, 'workers');
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
             $adapters = $this->arrayAt($payload, 'optional_adapters');
             $symfonyConsole = $this->arrayAt($adapters, 'symfony_console');
             self::assertSame(2, $payload['schema'] ?? null);
@@ -304,6 +310,8 @@ final class ConsoleTest extends TestCase
             self::assertSame('7.0.0-beta.6', $library['version'] ?? null);
             self::assertSame($registry->fingerprint, $registryPayload['fingerprint'] ?? null);
             self::assertSame('release-1', $registryPayload['build_id'] ?? null);
+            self::assertSame('release-1', $registryPayload['expected_build_id'] ?? null);
+            self::assertTrue($registryPayload['release_identity_verified'] ?? false);
             self::assertSame(1, $registryPayload['messages'] ?? null);
             self::assertSame(1, $registryPayload['handlers'] ?? null);
             self::assertSame(1, $messagesByRole['query'] ?? null);
@@ -318,8 +326,116 @@ final class ConsoleTest extends TestCase
             );
             self::assertSame('not_configured', $schemaState['status'] ?? null);
             self::assertSame('pass', $workers['status'] ?? null);
+            self::assertSame('pass', $runtimeConfiguration['status'] ?? null);
             self::assertSame([], $workers['mismatches'] ?? null);
             self::assertTrue($symfonyConsole['available'] ?? false);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorRejectsAStaleArtifactEvenWhenItsWorkersMatchIt(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorQuery::class,
+                ConsoleDoctorQueryHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-old'), $path);
+            $now = new \DateTimeImmutable('2026-11-29T12:00:00+00:00');
+            $control = self::createStub(WorkerControlOperations::class);
+            $control->method('statuses')->willReturn([new WorkerStatus(
+                'worker-old',
+                'default',
+                321,
+                'running',
+                0,
+                $now,
+                $now,
+                buildId: 'release-old',
+                registryHash: $registry->fingerprint,
+            )]);
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([]),
+                control: $control,
+                expectedApplicationBuildId: 'release-new',
+            )->find('doctor'));
+
+            self::assertSame(2, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $registryPayload = $this->arrayAt($payload, 'registry');
+            $registryError = $this->arrayAt($registryPayload, 'error');
+            self::assertSame('fail', $payload['status'] ?? null);
+            self::assertFalse($payload['ready'] ?? true);
+            self::assertSame('release-old', $registryPayload['build_id'] ?? null);
+            self::assertSame('release-new', $registryPayload['expected_build_id'] ?? null);
+            self::assertFalse($registryPayload['release_identity_verified'] ?? true);
+            self::assertSame(\UnexpectedValueException::class, $registryError['exception_type'] ?? null);
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
+            self::assertSame('not_checked', $runtimeConfiguration['status'] ?? null);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorRejectsAnArtifactWhoseRuntimePlanUsesMissingCatalogEntries(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorCommand::class,
+                ConsoleDoctorCommandHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-1'), $path);
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([]),
+                expectedApplicationBuildId: 'release-1',
+            )->find('doctor'));
+
+            self::assertSame(2, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
+            $diagnostics = $this->arrayAt($runtimeConfiguration, 'diagnostics');
+            self::assertSame('fail', $runtimeConfiguration['status'] ?? null);
+            self::assertSame(['MBC013', 'MBC004'], array_column($diagnostics, 'code'));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorRejectsAnIdempotentRouteWithoutAnAtomicBoundary(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorCommand::class,
+                ConsoleDoctorCommandHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-1'), $path);
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default, idempotent: true)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                expectedApplicationBuildId: 'release-1',
+            )->find('doctor'));
+
+            self::assertSame(2, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
+            $diagnostics = $this->arrayAt($runtimeConfiguration, 'diagnostics');
+            self::assertSame('fail', $runtimeConfiguration['status'] ?? null);
+            self::assertSame(['MBC005'], array_column($diagnostics, 'code'));
         } finally {
             @unlink($path);
         }
@@ -469,4 +585,15 @@ final class ConsoleDoctorQueryHandler
     {
         return 'ok';
     }
+}
+
+#[MessageName('console.doctor.command')]
+#[Payload]
+final readonly class ConsoleDoctorCommand implements Command {}
+
+final class ConsoleDoctorCommandHandler
+{
+    #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
+    public function __invoke(ConsoleDoctorCommand $command): void {}
 }

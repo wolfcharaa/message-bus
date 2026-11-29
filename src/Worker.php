@@ -829,17 +829,32 @@ final class PcntlWorkerSupervisor
         foreach (array_keys($children) as $pid) {
             $this->process->signal($pid, SIGKILL);
         }
+        $reapDeadline = $this->process->monotonicTime() + $profile->forceKillGraceSeconds;
+
+        while ($children !== [] && $this->process->monotonicTime() < $reapDeadline) {
+            $this->reap($children);
+            if ($children !== []) {
+                $this->process->sleep(min($profile->pollMicroseconds, 100_000));
+            }
+        }
         $this->reap($children);
+        $unreapedPids = array_keys($children);
         [, $globalRevision, $profileRevision] = $this->controlSnapshot($profile);
         $this->report(
             $workerId,
             $profile,
             $startedAt,
-            'stopped',
+            $unreapedPids === [] ? 'stopped' : 'failed',
             \count($children),
             $globalRevision,
             $profileRevision,
         );
+        if ($unreapedPids !== []) {
+            throw new \RuntimeException(
+                'MessageBus worker supervisor could not reap child process IDs after SIGKILL: '
+                . implode(', ', $unreapedPids) . '.',
+            );
+        }
     }
 
     private function report(
@@ -866,7 +881,7 @@ final class PcntlWorkerSupervisor
             $profile->parallelism,
             $globalRevision,
             $profileRevision,
-            $state === 'stopped' ? $reportedAt : null,
+            $state === 'stopped' || $state === 'failed' ? $reportedAt : null,
         ));
     }
 

@@ -1,6 +1,6 @@
 ---
 doc_id: concepts.metadata-and-codecs
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Metadata и codecs
@@ -29,5 +29,15 @@ Message metadata отделена от payload: library владеет identity/
   собирайте `MessageCodecs` явно. Автоматическая factory завершается до запуска
   runtime и указывает message class, wire name, version и неподдерживаемый
   codec, не выбирая скрытый fallback.
+
+- `PayloadLimits` задаёт opt-in maximum encoded bytes для encode/decode,
+  JSON depth и native `unserialize` depth. Byte limit действует до custom
+  decoder; parser-specific count/depth внутри custom codec остаётся обязанностью
+  application. Нулевые byte/native limits сохраняют compatibility: application
+  не ограничивает bytes, а `unserialize` использует default PHP depth. Поэтому
+  production limit выбирайте из наблюдаемого распределения payload.
+
+Полный registration и negative verification custom codec приведены в
+[руководстве codecs](../guides/codecs-and-upcasters.md).
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.

@@ -10,6 +10,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryCancelCommand;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryPruneCommand;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryRecoverCommand;
@@ -84,7 +85,9 @@ final readonly class Console
      *
      * Schema and live-worker checks are reported as `not_configured` unless
      * their application-owned adapters are supplied. The command never repairs
-     * state and never scans source directories.
+     * state and never scans source directories. Pass the desired application
+     * build ID to reject a stale but internally valid artifact. The optional
+     * idempotency runtime must be the same one used by production composition.
      */
     public static function doctor(
         string $artifactPath,
@@ -93,6 +96,8 @@ final readonly class Console
         ?PostgresSchemaManager $schema = null,
         ?WorkerControlOperations $control = null,
         int $workerStaleAfterSeconds = 30,
+        ?string $expectedApplicationBuildId = null,
+        ?IdempotencyRuntime $idempotency = null,
     ): Application {
         $application = self::application();
         self::registerDoctor(
@@ -103,6 +108,8 @@ final readonly class Console
             $schema,
             $control,
             $workerStaleAfterSeconds,
+            $expectedApplicationBuildId,
+            $idempotency,
         );
 
         return $application;
@@ -117,6 +124,8 @@ final readonly class Console
         ?PostgresSchemaManager $schema = null,
         ?WorkerControlOperations $control = null,
         int $workerStaleAfterSeconds = 30,
+        ?string $expectedApplicationBuildId = null,
+        ?IdempotencyRuntime $idempotency = null,
     ): void {
         self::requireSymfony();
         $application->addCommands([new DoctorCommand(
@@ -126,6 +135,8 @@ final readonly class Console
             $schema,
             $control,
             $workerStaleAfterSeconds,
+            $expectedApplicationBuildId,
+            $idempotency,
         )]);
     }
 

@@ -81,8 +81,10 @@ composer require --dev composer/class-map-generator:^1.8
 получить через `MessageCodecs::fromRegistry($registry)`, а команды MessageBus —
 зарегистрировать в существующем Symfony `Application` методами `Console::register*()`.
 Перед запуском producers/workers зарегистрируйте read-only
-`Console::registerDoctor()` и проверьте version, artifact/build identity, schema
-и соответствие live workers; формат и exit codes описаны в
+`Console::registerDoctor()`, передайте ожидаемый release build ID и проверьте
+version, artifact/build identity, полный runtime plan, schema и соответствие
+live workers. Release gate обязан завершаться с exit code `0` и общим
+`status: pass`; формат и exit codes описаны в
 [руководстве doctor](docs/ru/operations/doctor.md).
 
 ## Контракт
@@ -112,9 +114,13 @@ composer require --dev composer/class-map-generator:^1.8
   [пошаговое руководство](docs/ru/guides/troubleshooting-diagnostics.md), затем
   найдите точный `MBR`, `MBC`, `MBD` или `MBCLI` в
   [справочнике диагностик](docs/ru/reference/diagnostics.md).
+- Неизвестные runtime-ошибки по умолчанию retryable. Перед внешними эффектами
+  настройте прикладной
+  [FailureClassifier](docs/ru/guides/failure-classification.md), retry budget и
+  атомарную идемпотентность.
 
-Карта возможностей и дальнейших задач находится в
-[RU documentation](docs/ru/reference/capability-map.md), английская версия — в
+Полный индекс руководств и справочников находится в
+[RU documentation](docs/ru/README.md), английская версия — в
 [README.en.md](README.en.md). Переход со стабильной v6 описан в
 [migration guide](docs/ru/migration/v6-to-v7.md); compatibility shims для
 Envelope/Flow/queue internals намеренно отсутствуют.

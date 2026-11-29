@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Configuration reference
@@ -37,5 +37,11 @@ Library не читает environment variables. Host строит registry, ser
 - Host явно выбирает `RegistryRefreshPolicy`: `PrecompiledOnly` для production
   без source и `WhenStale` для dev с refreshable source. Библиотека не читает
   `APP_ENV` сама и не пересобирает реестр внутри dispatch.
+
+- Передавайте `PayloadLimits` в `MessageCodecs`, если host должен ограничить
+  encoded bytes или JSON/native decode depth. Нулевой maximum bytes/native depth
+  сохраняет compatibility default: application не ограничивает bytes, а
+  `unserialize` использует default PHP depth. Дополнительные shape/count limits
+  custom parser остаются ответственностью codec application.
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.

@@ -111,11 +111,15 @@ For a host that already owns one Symfony Console `Application`, register only
 the needed command groups through `Console::registerRegistry()`,
 `registerSchema()`, `registerDelivery()`, `registerIdempotency()`, and
 `registerWorker()`. Register `Console::registerDoctor()` with the deployed
-artifact path, the exact policy/profile catalogs, and optional schema/worker
-adapters. Run `doctor --format=json` before starting producers/workers and fail
-the release when it reports an artifact, schema, build-ID, or registry
-fingerprint mismatch. Do not create a second application or import internal
-command classes.
+artifact path, the exact policy/profile catalogs, the release's expected
+application build ID, the configured `IdempotencyRuntime`, and optional
+schema/worker adapters. Run `doctor --format=json` before starting producers or
+workers and fail the release unless it exits with code 0 and reports overall
+`status: pass`. A pre-start gate may
+omit live worker control; a rolling/live gate must pass it and prove every
+worker build ID and registry fingerprint. Treat a missing expected build ID as
+an unverified warning, not release evidence. Do not create a second application
+or import internal command classes.
 
 ## Preserve role and wire contracts
 
@@ -129,17 +133,30 @@ evidence and each subscription independently chooses inline delivery by
 omitting `#[Delivery]` or durable delivery by declaring it.
 
 Durable Command/Event classes have stable `MessageName`, payload version and
-registered codecs. Use `MessageCodecs::fromRegistry()` for standard JSON and
-bounded PHP-native payloads; construct `MessageCodecs` explicitly for a custom
-codec or historical upcasters. A custom `MessageCodec` must declare the exact
+registered codecs. Use `MessageCodecs::fromRegistry()` with an explicit
+`PayloadLimits` policy for standard JSON and bounded PHP-native payloads;
+zero-valued byte/native-depth limits preserve compatibility but are not a
+recommended trust-boundary policy. Construct `MessageCodecs` explicitly for a
+custom codec or historical upcasters. A custom `MessageCodec` must declare the exact
 persisted `codecId()` and either a null compatibility fingerprint or a lowercase
 SHA-256 digest. Inventory retained
 payload versions before changing a codec or removing an upcaster. Treat
-`PayloadCodecMismatch` and `PayloadObjectGraphMismatch` as fail-closed retained
-work incompatibility; never bypass them by calling a raw decoder. Use
+`PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, and `PayloadSizeExceeded`
+as fail-closed retained-work incompatibility; never bypass them by calling a raw decoder. Use
 `php-native` only with the generated passive schema-2 allowlist graph and an
-explicit compatibility reason. Drain or explicitly migrate beta.5 native rows
-before adopting the schema-2 fingerprint.
+explicit compatibility reason. Before switching a beta.5 native deployment,
+stop producers and drain all pending/running beta.5 work. Republish unfinished
+application intent through the new encoder and reconcile it before cutover;
+terminal beta.5 rows are history, not a replay source. Never rewrite a retained
+codec or object-graph fingerprint to make old bytes appear compatible.
+
+Register an application `FailureClassifier` for known validation, authorization,
+dependency, incompatibility, and external-effect failures. The library fallback
+for an unknown throwable is retryable within the persisted policy budget; a
+classifier exception becomes `classifier_error` and preserves the original
+failure as related evidence. Any retryable external side effect must carry a
+durable business idempotency key and execute inside the atomic boundary; a
+transport timeout alone does not prove that the remote effect did not happen.
 
 Metadata is schema-bounded scalar/null data. Never persist secrets, containers,
 PDO objects or arbitrary headers. Application effects requiring retry safety

@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Configuration reference
@@ -37,5 +37,11 @@ The library reads no environment variables. The host explicitly composes registr
   production without a source and `WhenStale` for development with a
   refreshable source. The library does not read `APP_ENV` or rebuild inside
   dispatch.
+
+- Pass `PayloadLimits` to `MessageCodecs` when the host needs a maximum encoded
+  byte size or tighter JSON/native decode depth. Zero maximum bytes and native
+  depth retain the compatibility default: no application byte limit and PHP's
+  default `unserialize` depth. Custom codecs own additional parser shape/count
+  limits.
 
 Exact signatures are listed in the [public API](../reference/public-api.md); if they conflict, the source manifest is normative.

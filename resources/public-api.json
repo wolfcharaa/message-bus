@@ -15,7 +15,7 @@
                 "Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend"
             ],
             "methods": [
-                "__construct(Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator): mixed",
+                "__construct(Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator)",
                 "accept(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery): Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance",
                 "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
                 "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
@@ -45,7 +45,7 @@
                 "Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary"
             ],
             "methods": [
-                "__construct(PDO $pdo, string $schema = 'public'): mixed",
+                "__construct(PDO $pdo, string $schema = 'public')",
                 "execute(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyAttempt $attempt, callable $effect): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyResult"
             ],
             "properties": [],
@@ -64,7 +64,7 @@
                 "Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend"
             ],
             "methods": [
-                "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, string $schema = 'public'): mixed",
+                "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, string $schema = 'public')",
                 "accept(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery): Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance",
                 "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
                 "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
@@ -94,7 +94,7 @@
                 "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance"
             ],
             "methods": [
-                "__construct(PDO $pdo, string $schema = 'public'): mixed",
+                "__construct(PDO $pdo, string $schema = 'public')",
                 "pruneExpired(DateTimeImmutable $at, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport"
             ],
             "properties": [],
@@ -140,7 +140,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(PDO $pdo, string $schema = 'public', Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest $manifest = new Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest): mixed",
+                "__construct(PDO $pdo, string $schema = 'public', Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest $manifest = new Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest)",
                 "installationFingerprint(): string",
                 "migrate(): void",
                 "validate(): void",
@@ -162,7 +162,7 @@
                 "Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations"
             ],
             "methods": [
-                "__construct(PDO $pdo, string $schema = 'public'): mixed",
+                "__construct(PDO $pdo, string $schema = 'public')",
                 "pause(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt",
                 "prune(DateTimeImmutable $olderThan, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Worker\\WorkerPruneReport",
                 "report(Wolfcharaa\\MessageBus\\Worker\\WorkerStatus $status): void",
@@ -184,7 +184,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(?string $resources = NULL): mixed",
+                "__construct(?string $resources = NULL)",
                 "catalog(): array",
                 "migrations(): array"
             ],
@@ -202,7 +202,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $component, string $migrationId, string $sql, string $checksum): mixed",
+                "__construct(string $component, string $migrationId, string $sql, string $checksum)",
                 "key(): string"
             ],
             "properties": [
@@ -226,7 +226,7 @@
                 "Wolfcharaa\\MessageBus\\HandlerServiceResolver"
             ],
             "methods": [
-                "__construct(Psr\\Container\\ContainerInterface $container): mixed",
+                "__construct(Psr\\Container\\ContainerInterface $container)",
                 "get(string $class): object",
                 "has(string $class): bool"
             ],
@@ -245,10 +245,10 @@
             "interfaces": [],
             "methods": [
                 "static delivery(Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations $operations, Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance $maintenance, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies): Symfony\\Component\\Console\\Application",
-                "static doctor(string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30): Symfony\\Component\\Console\\Application",
+                "static doctor(string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL): Symfony\\Component\\Console\\Application",
                 "static idempotency(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance $maintenance): Symfony\\Component\\Console\\Application",
                 "static registerDelivery(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations $operations, Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance $maintenance, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies): void",
-                "static registerDoctor(Symfony\\Component\\Console\\Application $application, string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30): void",
+                "static registerDoctor(Symfony\\Component\\Console\\Application $application, string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL): void",
                 "static registerIdempotency(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance $maintenance): void",
                 "static registerRegistry(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler, Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource $source, string $artifactPath, ?string $applicationBuildId = NULL): void",
                 "static registerSchema(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema): void",
@@ -271,7 +271,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy",
@@ -290,7 +290,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(?string $subscriptionId = NULL, ?string $bindingId = NULL, array $middleware = array (\n)): mixed"
+                "__construct(?string $subscriptionId = NULL, ?string $bindingId = NULL, array $middleware = array (\n))"
             ],
             "properties": [
                 "readonly ?string $bindingId",
@@ -310,7 +310,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $value): mixed"
+                "__construct(string $value)"
             ],
             "properties": [
                 "readonly string $value"
@@ -328,7 +328,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(int $version = 1, string $codec = 'json'): mixed"
+                "__construct(int $version = 1, string $codec = 'json')"
             ],
             "properties": [
                 "readonly int $version",
@@ -347,7 +347,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $messageName, int $version, string $codec, string $bytes, ?string $objectGraphFingerprint = NULL): mixed",
+                "__construct(string $messageName, int $version, string $codec, string $bytes, ?string $objectGraphFingerprint = NULL)",
                 "contentType(): string"
             ],
             "properties": [
@@ -372,7 +372,7 @@
                 "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
             ],
             "methods": [
-                "__construct(string $messageClass): mixed",
+                "__construct(string $messageClass, int $maximumJsonDepth = 512)",
                 "codecId(): string",
                 "compatibilityFingerprint(): ?string",
                 "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
@@ -411,11 +411,11 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $encoders, array $decoders): mixed",
+                "__construct(array $encoders, array $decoders, Wolfcharaa\\MessageBus\\Codec\\PayloadLimits $limits = new Wolfcharaa\\MessageBus\\Codec\\PayloadLimits)",
                 "canEncode(string $messageClass): bool",
                 "decode(Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
                 "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): Wolfcharaa\\MessageBus\\Codec\\EncodedPayload",
-                "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $nativeConcretePaths = array (\n), Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler $nativeGraphCompiler = new Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler): Wolfcharaa\\MessageBus\\Codec\\MessageCodecs"
+                "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $nativeConcretePaths = array (\n), Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler $nativeGraphCompiler = new Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler, Wolfcharaa\\MessageBus\\Codec\\PayloadLimits $limits = new Wolfcharaa\\MessageBus\\Codec\\PayloadLimits): Wolfcharaa\\MessageBus\\Codec\\MessageCodecs"
             ],
             "properties": [],
             "constants": [],
@@ -438,6 +438,26 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Codec\\PayloadLimits",
+            "kind": "class",
+            "role": "application",
+            "summary": "Application-owned resource limits enforced by the durable codec boundary.",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "methods": [
+                "__construct(int $maximumBytes = 0, int $maximumJsonDepth = 512, int $maximumNativeDepth = 0)"
+            ],
+            "properties": [
+                "readonly int $maximumBytes",
+                "readonly int $maximumJsonDepth",
+                "readonly int $maximumNativeDepth"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\Codec\\PhpNativeMessageCodec",
             "kind": "class",
             "role": "adapter",
@@ -449,7 +469,7 @@
                 "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
             ],
             "methods": [
-                "__construct(string $messageClass, Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraph $typeGraph): mixed",
+                "__construct(string $messageClass, Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraph $typeGraph, int $maximumNativeDepth = 0)",
                 "codecId(): string",
                 "compatibilityFingerprint(): string",
                 "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
@@ -469,7 +489,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $classes, array $classMetadata, array $properties, string $fingerprint): mixed",
+                "__construct(array $classes, array $classMetadata, array $properties, string $fingerprint)",
                 "toJson(): string"
             ],
             "properties": [
@@ -509,7 +529,7 @@
                 "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
             ],
             "methods": [
-                "__construct(string $messageClass, array $upcasters): mixed",
+                "__construct(string $messageClass, array $upcasters, int $maximumJsonDepth = 512)",
                 "codecId(): string",
                 "compatibilityFingerprint(): ?string",
                 "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
@@ -565,7 +585,7 @@
                 "Wolfcharaa\\MessageBus\\Context\\MessageContext"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextSeed $seed): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextSeed $seed)",
                 "cancellation(): Wolfcharaa\\MessageBus\\Context\\CancellationSignal",
                 "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed",
                 "metadata(): Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata"
@@ -578,7 +598,7 @@
             "name": "Wolfcharaa\\MessageBus\\Context\\DefaultMessageContextFactory",
             "kind": "class",
             "role": "adapter",
-            "summary": "",
+            "summary": "Built-in factory for the base MessageContext contract.",
             "final": true,
             "readonly": true,
             "parent": null,
@@ -622,7 +642,7 @@
                 "Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver"
             ],
             "methods": [
-                "__construct(array $factories = array (\n)): mixed",
+                "__construct(array $factories = array (\n))",
                 "factory(string $context): Wolfcharaa\\MessageBus\\Context\\MessageContextFactory",
                 "has(string $context): bool"
             ],
@@ -673,7 +693,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Context\\CancellationSignal $cancellation): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Context\\CancellationSignal $cancellation)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Context\\CancellationSignal $cancellation",
@@ -706,7 +726,7 @@
             "name": "Wolfcharaa\\MessageBus\\Contract\\Command",
             "kind": "interface",
             "role": "application",
-            "summary": "",
+            "summary": "Durable command accepted for exactly one compiled target.",
             "final": false,
             "readonly": false,
             "parent": null,
@@ -722,7 +742,7 @@
             "name": "Wolfcharaa\\MessageBus\\Contract\\Event",
             "kind": "interface",
             "role": "application",
-            "summary": "",
+            "summary": "Published event with independently inline or durable subscriptions.",
             "final": false,
             "readonly": false,
             "parent": null,
@@ -768,7 +788,7 @@
             "name": "Wolfcharaa\\MessageBus\\Contract\\Query",
             "kind": "interface",
             "role": "application",
-            "summary": "",
+            "summary": "Immediate read message whose single handler returns TResult.",
             "final": false,
             "readonly": false,
             "parent": null,
@@ -784,7 +804,7 @@
             "name": "Wolfcharaa\\MessageBus\\Contract\\Request",
             "kind": "interface",
             "role": "application",
-            "summary": "",
+            "summary": "Immediate request message whose single handler returns TResult.",
             "final": false,
             "readonly": false,
             "parent": null,
@@ -808,7 +828,7 @@
                 "Wolfcharaa\\MessageBus\\Contract\\MessageBus"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, ?Wolfcharaa\\MessageBus\\DurableRuntime $durable = NULL, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema $metadataSchema = new Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema, ?Wolfcharaa\\MessageBus\\Metadata\\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, ?Wolfcharaa\\MessageBus\\DurableRuntime $durable = NULL, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema $metadataSchema = new Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema, ?Wolfcharaa\\MessageBus\\Metadata\\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink)",
                 "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed"
             ],
             "properties": [],
@@ -855,7 +875,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\CancellationOutcome $outcome, DateTimeImmutable $recordedAt): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\CancellationOutcome $outcome, DateTimeImmutable $recordedAt)"
             ],
             "properties": [
                 "readonly DateTimeImmutable $recordedAt",
@@ -875,7 +895,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery, Wolfcharaa\\MessageBus\\Delivery\\DeliveryAttempt $attempt, Wolfcharaa\\MessageBus\\Identity\\LeaseToken $leaseToken, DateTimeImmutable $leaseExpiresAt): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery, Wolfcharaa\\MessageBus\\Delivery\\DeliveryAttempt $attempt, Wolfcharaa\\MessageBus\\Identity\\LeaseToken $leaseToken, DateTimeImmutable $leaseExpiresAt)"
             ],
             "properties": [
                 "readonly DateTimeImmutable $leaseExpiresAt",
@@ -896,7 +916,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $actor, string $reason, ?string $reference = NULL, ?string $operationId = NULL, ?string $idempotencyKey = NULL, array $metadata = array (\n)): mixed"
+                "__construct(string $actor, string $reason, ?string $reference = NULL, ?string $operationId = NULL, ?string $idempotencyKey = NULL, array $metadata = array (\n))"
             ],
             "properties": [
                 "readonly ?string $idempotencyKey",
@@ -919,7 +939,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state",
@@ -938,7 +958,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, int $number, DateTimeImmutable $startedAt, ?DateTimeImmutable $finishedAt = NULL, ?string $outcome = NULL): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, int $number, DateTimeImmutable $startedAt, ?DateTimeImmutable $finishedAt = NULL, ?string $outcome = NULL)"
             ],
             "properties": [
                 "readonly ?DateTimeImmutable $finishedAt",
@@ -961,7 +981,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $replayOf = NULL, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role = Wolfcharaa\\MessageBus\\Registry\\MessageRole::Command): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $replayOf = NULL, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role = Wolfcharaa\\MessageBus\\Registry\\MessageRole::Command)"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $replayOf",
@@ -988,7 +1008,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend)",
                 "prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
                 "recoverExpired(int $limit): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport"
             ],
@@ -1006,7 +1026,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend)",
                 "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
                 "replay(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt",
                 "status(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId): ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus"
@@ -1025,7 +1045,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(iterable $policies): mixed",
+                "__construct(iterable $policies)",
                 "get(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id): Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy",
                 "getByValue(string $value): Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy",
                 "has(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id): bool",
@@ -1045,7 +1065,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (\n)): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (\n))",
                 "value(): string"
             ],
             "properties": [
@@ -1126,7 +1146,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, string $targetId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state, int $attempts, DateTimeImmutable $updatedAt, ?string $lastFailureCategory = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $lastFailureAttemptId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic $lastFailure = NULL): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, string $targetId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state, int $attempts, DateTimeImmutable $updatedAt, ?string $lastFailureCategory = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $lastFailureAttemptId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic $lastFailure = NULL)"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $lastFailureAttemptId",
@@ -1210,7 +1230,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, ?Throwable $classifierFailure = NULL): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, ?Throwable $classifierFailure = NULL)"
             ],
             "properties": [
                 "readonly ?Throwable $classifierFailure",
@@ -1245,7 +1265,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(?Wolfcharaa\\MessageBus\\Delivery\\FailureClassifier $application = NULL): mixed",
+                "__construct(?Wolfcharaa\\MessageBus\\Delivery\\FailureClassifier $application = NULL)",
                 "classify(Throwable $failure): Wolfcharaa\\MessageBus\\Delivery\\FailureCategory",
                 "classifyDetailed(Throwable $failure): Wolfcharaa\\MessageBus\\Delivery\\FailureClassification"
             ],
@@ -1263,7 +1283,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(int $examined, int $changed, bool $hasMore): mixed"
+                "__construct(int $examined, int $changed, bool $hasMore)"
             ],
             "properties": [
                 "readonly bool $hasMore",
@@ -1283,7 +1303,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $originalDeliveryId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $newDeliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $originalDeliveryId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $newDeliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy",
@@ -1303,7 +1323,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs",
@@ -1327,7 +1347,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(string $operation, Throwable $primaryFailure, array $cleanupFailures): mixed"
+                "__construct(string $operation, Throwable $primaryFailure, array $cleanupFailures)"
             ],
             "properties": [
                 "readonly Throwable $primaryFailure",
@@ -1350,7 +1370,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(string $message, int $code = 0, ?Throwable $previous = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage = NULL): mixed"
+                "__construct(string $message, int $code = 0, ?Throwable $previous = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage = NULL)"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
@@ -1374,7 +1394,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Throwable $primaryFailure, Throwable $settlementFailure): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Throwable $primaryFailure, Throwable $settlementFailure)"
             ],
             "properties": [
                 "readonly Throwable $primaryFailure",
@@ -1415,7 +1435,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (\n), ?Throwable $previous = NULL): mixed"
+                "__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (\n), ?Throwable $previous = NULL)"
             ],
             "properties": [
                 "readonly array $diagnostics"
@@ -1436,7 +1456,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec): mixed"
+                "__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec)"
             ],
             "properties": [
                 "readonly int $payloadVersion",
@@ -1460,7 +1480,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint): mixed"
+                "__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint)"
             ],
             "properties": [
                 "readonly ?string $actualFingerprint",
@@ -1468,6 +1488,31 @@
                 "readonly int $payloadVersion",
                 "readonly string $codec",
                 "readonly string $messageName"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
+            "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadSizeExceeded",
+            "kind": "class",
+            "role": "application",
+            "summary": "Encoded payload exceeded the application-configured durable byte boundary.",
+            "final": true,
+            "readonly": false,
+            "parent": "LengthException",
+            "interfaces": [
+                "Throwable",
+                "Stringable"
+            ],
+            "methods": [
+                "__construct(string $operation, string $messageName, int $payloadVersion, int $maximumBytes, int $actualBytes)"
+            ],
+            "properties": [
+                "readonly int $actualBytes",
+                "readonly int $maximumBytes",
+                "readonly int $payloadVersion",
+                "readonly string $messageName",
+                "readonly string $operation"
             ],
             "constants": [],
             "enum_cases": []
@@ -1485,7 +1530,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt $receipt, array $failures = array (\n)): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt $receipt, array $failures = array (\n))"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt $receipt",
@@ -1540,7 +1585,7 @@
                 "Wolfcharaa\\MessageBus\\HandlerServiceResolver"
             ],
             "methods": [
-                "__construct(array $services): mixed",
+                "__construct(array $services)",
                 "get(string $class): object",
                 "has(string $class): bool"
             ],
@@ -1574,7 +1619,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity $identity, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, DateTimeImmutable $retainUntil): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity $identity, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, DateTimeImmutable $retainUntil)"
             ],
             "properties": [
                 "readonly DateTimeImmutable $retainUntil",
@@ -1594,7 +1639,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey $key, Wolfcharaa\\MessageBus\\Idempotency\\IntentFingerprint $fingerprint): mixed"
+                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey $key, Wolfcharaa\\MessageBus\\Idempotency\\IntentFingerprint $fingerprint)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey $key",
@@ -1630,7 +1675,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $resolvers): mixed",
+                "__construct(array $resolvers)",
                 "has(string $targetId): bool",
                 "resolve(Wolfcharaa\\MessageBus\\Contract\\Message $message, string $targetId): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity",
                 "targetIds(): array"
@@ -1649,7 +1694,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "digest(): string"
             ],
             "properties": [
@@ -1711,7 +1756,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome $outcome): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome $outcome)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome $outcome"
@@ -1729,7 +1774,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolvers $identities, Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary $boundary): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolvers $identities, Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary $boundary)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary $boundary",
@@ -1748,7 +1793,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $algorithm, int $version, string $digest): mixed"
+                "__construct(string $algorithm, int $version, string $digest)"
             ],
             "properties": [
                 "readonly int $version",
@@ -1768,7 +1813,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver $resolver): mixed"
+                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver $resolver)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver $resolver",
@@ -1789,7 +1834,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "__toString(): string"
             ],
             "properties": [
@@ -1810,7 +1855,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "__toString(): string"
             ],
             "properties": [
@@ -1831,7 +1876,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "__toString(): string"
             ],
             "properties": [
@@ -1872,7 +1917,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "__toString(): string"
             ],
             "properties": [
@@ -1893,7 +1938,7 @@
                 "Stringable"
             ],
             "methods": [
-                "__construct(string $value): mixed",
+                "__construct(string $value)",
                 "__toString(): string"
             ],
             "properties": [
@@ -1934,7 +1979,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId, DateTimeImmutable $createdAt, array $application = array (\n)): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId, DateTimeImmutable $createdAt, array $application = array (\n))"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId",
@@ -1972,7 +2017,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $allowedKeys = array (\n)): mixed",
+                "__construct(array $allowedKeys = array (\n))",
                 "validate(array $values): void"
             ],
             "properties": [
@@ -2025,7 +2070,7 @@
                 "Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver"
             ],
             "methods": [
-                "__construct(array $global = array (\n)): mixed",
+                "__construct(array $global = array (\n))",
                 "for(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding, Wolfcharaa\\MessageBus\\HandlerServiceResolver $services, ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy = NULL): array"
             ],
             "properties": [],
@@ -2058,7 +2103,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage, string $failureClass, ?string $relatedFailureClass = NULL): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage, string $failureClass, ?string $relatedFailureClass = NULL)",
                 "encode(): string",
                 "normalized(): array",
                 "static fromThrowable(Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage, Throwable $failure, ?Throwable $relatedFailure = NULL): Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic",
@@ -2196,7 +2241,7 @@
                 "Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink"
             ],
             "methods": [
-                "__construct(Psr\\Log\\LoggerInterface $logger): mixed",
+                "__construct(Psr\\Log\\LoggerInterface $logger)",
                 "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
             ],
             "properties": [],
@@ -2215,7 +2260,7 @@
                 "Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver"
             ],
             "methods": [
-                "__construct(Psr\\Log\\LoggerInterface $logger): mixed",
+                "__construct(Psr\\Log\\LoggerInterface $logger)",
                 "observe(Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
             ],
             "properties": [],
@@ -2232,7 +2277,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Observability\\RuntimeEventType $type, DateTimeImmutable $occurredAt, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?string $workerId = NULL, ?string $route = NULL, ?string $profile = NULL, ?int $attemptNumber = NULL, ?int $durationMicroseconds = NULL, ?string $outcome = NULL, ?string $failureCategory = NULL, ?string $failureClass = NULL, ?string $errorFingerprint = NULL, int $schemaVersion = 1, ?string $failureCode = NULL, ?string $failureStage = NULL, ?string $failureSummary = NULL, ?string $relatedFailureClass = NULL): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Observability\\RuntimeEventType $type, DateTimeImmutable $occurredAt, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?string $workerId = NULL, ?string $route = NULL, ?string $profile = NULL, ?int $attemptNumber = NULL, ?int $durationMicroseconds = NULL, ?string $outcome = NULL, ?string $failureCategory = NULL, ?string $failureClass = NULL, ?string $errorFingerprint = NULL, int $schemaVersion = 1, ?string $failureCode = NULL, ?string $failureStage = NULL, ?string $failureSummary = NULL, ?string $relatedFailureClass = NULL)",
                 "normalized(): array",
                 "severity(): Wolfcharaa\\MessageBus\\Observability\\RuntimeEventSeverity"
             ],
@@ -2369,7 +2414,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Receipt\\PublicationEntry $entry): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Receipt\\PublicationEntry $entry)"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
@@ -2388,7 +2433,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Receipt\\PublicationOutcome $outcome, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?string $failureCategory = NULL, ?string $failureSummary = NULL, ?string $failureClass = NULL): mixed"
+                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Receipt\\PublicationOutcome $outcome, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?string $failureCategory = NULL, ?string $failureSummary = NULL, ?string $failureClass = NULL)"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
@@ -2440,7 +2485,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, array $entries): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, array $entries)",
                 "isComplete(): bool"
             ],
             "properties": [
@@ -2460,7 +2505,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $bindings, string $fingerprint): mixed",
+                "__construct(array $bindings, string $fingerprint)",
                 "bindings(): array",
                 "handlersFor(Wolfcharaa\\MessageBus\\Contract\\Message $message): array"
             ],
@@ -2482,7 +2527,7 @@
                 "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
             ],
             "methods": [
-                "__construct(array $classMapFiles, array $namespacePrefixes): mixed",
+                "__construct(array $classMapFiles, array $namespacePrefixes)",
                 "classes(): iterable"
             ],
             "properties": [],
@@ -2503,7 +2548,7 @@
                 "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoverySource"
             ],
             "methods": [
-                "__construct(array $directories, array $namespacePrefixes, array $excludedDirectories = array (\n)): mixed",
+                "__construct(array $directories, array $namespacePrefixes, array $excludedDirectories = array (\n))",
                 "classes(): iterable",
                 "discover(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResult",
                 "resources(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResources",
@@ -2552,7 +2597,7 @@
                 "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
             ],
             "methods": [
-                "__construct(array $classes): mixed",
+                "__construct(array $classes)",
                 "classes(): iterable"
             ],
             "properties": [],
@@ -2569,7 +2614,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $id, string $messageClass, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role, string $handlerClass, string $method, ?string $contextClass, ?string $subscriptionId, array $middleware = array (\n), ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute $deliveryRoute = NULL): mixed"
+                "__construct(string $id, string $messageClass, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role, string $handlerClass, string $method, ?string $contextClass, ?string $subscriptionId, array $middleware = array (\n), ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute $deliveryRoute = NULL)"
             ],
             "properties": [
                 "readonly ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute $deliveryRoute",
@@ -2643,7 +2688,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $registryFingerprint, array $bindings, ?string $applicationBuildId, string $contentHash): mixed",
+                "__construct(string $registryFingerprint, array $bindings, ?string $applicationBuildId, string $contentHash)",
                 "assertApplicationBuildId(string $expected): void",
                 "registry(): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry",
                 "static fromJson(string $json): Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact",
@@ -2669,7 +2714,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler = new Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler, Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore $store = new Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler = new Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler, Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore $store = new Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore)",
                 "load(string $artifactPath, Wolfcharaa\\MessageBus\\Registry\\RegistryRefreshPolicy $policy = Wolfcharaa\\MessageBus\\Registry\\RegistryRefreshPolicy::PrecompiledOnly, ?Wolfcharaa\\MessageBus\\Registry\\RefreshableRegistryClassDiscoverySource $source = NULL, ?string $applicationBuildId = NULL): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry"
             ],
             "properties": [],
@@ -2703,7 +2748,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $class, string $sourcePath): mixed"
+                "__construct(string $class, string $sourcePath)"
             ],
             "properties": [
                 "readonly string $class",
@@ -2722,7 +2767,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $configurationFingerprint, array $files, array $directories): mixed"
+                "__construct(string $configurationFingerprint, array $files, array $directories)"
             ],
             "properties": [
                 "readonly array $directories",
@@ -2742,7 +2787,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $candidates, array $diagnostics = array (\n), ?Throwable $primaryCause = NULL): mixed"
+                "__construct(array $candidates, array $diagnostics = array (\n), ?Throwable $primaryCause = NULL)"
             ],
             "properties": [
                 "readonly ?Throwable $primaryCause",
@@ -2796,7 +2841,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(?Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $diagnostics, ?Throwable $primaryCause = NULL): mixed",
+                "__construct(?Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $diagnostics, ?Throwable $primaryCause = NULL)",
                 "isValid(): bool",
                 "requireRegistry(): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry"
             ],
@@ -2818,7 +2863,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, array $rules = array (\n)): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, array $rules = array (\n))",
                 "compile(Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource $source): Wolfcharaa\\MessageBus\\Registry\\RegistryCompilationResult"
             ],
             "properties": [],
@@ -2835,7 +2880,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $code, Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity $severity, string $message, ?string $symbol = NULL, ?string $rule = NULL, ?string $subjectKind = NULL, ?string $expected = NULL, ?string $actual = NULL, ?string $causeClass = NULL, ?string $sourcePath = NULL): mixed",
+                "__construct(string $code, Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity $severity, string $message, ?string $symbol = NULL, ?string $rule = NULL, ?string $subjectKind = NULL, ?string $expected = NULL, ?string $actual = NULL, ?string $causeClass = NULL, ?string $sourcePath = NULL)",
                 "normalized(): array"
             ],
             "properties": [
@@ -2906,7 +2951,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)",
                 "profileValue(): string"
             ],
             "properties": [
@@ -2926,7 +2971,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $routes): mixed",
+                "__construct(array $routes)",
                 "has(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding): bool",
                 "route(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding): Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute",
                 "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry): Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes"
@@ -2947,7 +2992,7 @@
                 "Wolfcharaa\\MessageBus\\Registry\\RegistryValidationRule"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL)",
                 "validate(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry): array"
             ],
             "properties": [],
@@ -2982,7 +3027,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(array $messages, array $targets): mixed",
+                "__construct(array $messages, array $targets)",
                 "message(string $legacyName): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6MessageMigration",
                 "target(string $legacyBindingId): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6TargetMigration"
             ],
@@ -3003,7 +3048,7 @@
                 "Throwable"
             ],
             "methods": [
-                "__construct(string $legacyQueueJobId, Throwable $previous): mixed"
+                "__construct(string $legacyQueueJobId, Throwable $previous)"
             ],
             "properties": [
                 "readonly string $legacyQueueJobId"
@@ -3021,7 +3066,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun): mixed"
+                "__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun)"
             ],
             "properties": [
                 "readonly bool $dryRun",
@@ -3043,7 +3088,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(callable $decode): mixed"
+                "__construct(callable $decode)"
             ],
             "properties": [
                 "readonly Closure $decode"
@@ -3061,7 +3106,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities, Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportConfiguration $configuration, string $schema = 'public'): mixed",
+                "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities, Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportConfiguration $configuration, string $schema = 'public')",
                 "import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport"
             ],
             "properties": [],
@@ -3078,7 +3123,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy): mixed",
+                "__construct(string $targetId, Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)",
                 "profileValue(): string"
             ],
             "properties": [
@@ -3149,7 +3194,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers $classifiers = new Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeFailureSink): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers $classifiers = new Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeFailureSink)",
                 "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
                 "claim(Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, string $workerId): ?Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery",
                 "execute(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, ?int $childPid = NULL, string $workerId = 'unknown', string $profile = 'unknown'): Wolfcharaa\\MessageBus\\Worker\\WorkerIteration",
@@ -3213,7 +3258,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime $runtime, Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory $childRuntimeFactory, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', Wolfcharaa\\MessageBus\\Worker\\WorkerProcessSystem $process = new Wolfcharaa\\MessageBus\\Worker\\NativeWorkerProcessSystem): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime $runtime, Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory $childRuntimeFactory, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', Wolfcharaa\\MessageBus\\Worker\\WorkerProcessSystem $process = new Wolfcharaa\\MessageBus\\Worker\\NativeWorkerProcessSystem)",
                 "run(Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, ?callable $shouldStop = NULL): void"
             ],
             "properties": [],
@@ -3232,7 +3277,7 @@
                 "Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory"
             ],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\ChildRuntimeBuilder $builder, array $resets): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\ChildRuntimeBuilder $builder, array $resets)",
                 "createAfterFork(): Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime"
             ],
             "properties": [],
@@ -3298,7 +3343,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlState $state, Wolfcharaa\\MessageBus\\Worker\\WorkerControlOutcome $outcome, ?string $operationId = NULL, ?DateTimeImmutable $acceptedAt = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $previousDesiredState = NULL, bool $duplicate = false): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlState $state, Wolfcharaa\\MessageBus\\Worker\\WorkerControlOutcome $outcome, ?string $operationId = NULL, ?DateTimeImmutable $acceptedAt = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $previousDesiredState = NULL, bool $duplicate = false)"
             ],
             "properties": [
                 "readonly ?DateTimeImmutable $acceptedAt",
@@ -3340,7 +3385,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $desiredState, int $revision, DateTimeImmutable $updatedAt): mixed"
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $desiredState, int $revision, DateTimeImmutable $updatedAt)"
             ],
             "properties": [
                 "readonly DateTimeImmutable $updatedAt",
@@ -3441,7 +3486,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false): mixed",
+                "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false)",
                 "value(): string"
             ],
             "properties": [
@@ -3486,7 +3531,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(iterable $profiles): mixed",
+                "__construct(iterable $profiles)",
                 "get(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id): Wolfcharaa\\MessageBus\\Worker\\WorkerProfile",
                 "has(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id): bool",
                 "references(): array"
@@ -3505,7 +3550,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(int $statuses, int $operations, bool $executed, bool $hasMore): mixed"
+                "__construct(int $statuses, int $operations, bool $executed, bool $hasMore)"
             ],
             "properties": [
                 "readonly bool $executed",
@@ -3526,7 +3571,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState::Running, bool $stale = false, bool $drained = false): mixed",
+                "__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState::Running, bool $stale = false, bool $drained = false)",
                 "activity(): string"
             ],
             "properties": [
@@ -3563,7 +3608,7 @@
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(?string $profile = NULL, ?string $instance = NULL, int $staleAfterSeconds = 30): mixed"
+                "__construct(?string $profile = NULL, ?string $instance = NULL, int $staleAfterSeconds = 30)"
             ],
             "properties": [
                 "readonly ?string $instance",

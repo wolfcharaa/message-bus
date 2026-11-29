@@ -112,9 +112,10 @@ final readonly class DefaultMessageContext implements MessageContext
     }
 }
 
-/** Built-in factory for the base MessageContext contract. */
 /**
- *  @implements MessageContextFactory<MessageContext>
+ * Built-in factory for the base MessageContext contract.
+ *
+ * @implements MessageContextFactory<MessageContext>
  *
  * @api adapter
  */

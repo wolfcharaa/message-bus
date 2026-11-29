@@ -22,6 +22,9 @@ use Wolfcharaa\MessageBus\Codec\JsonMessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Codec\MessageUpcaster;
+use Wolfcharaa\MessageBus\Codec\PayloadLimits;
+use Wolfcharaa\MessageBus\Codec\PhpNativeMessageCodec;
+use Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler;
 use Wolfcharaa\MessageBus\Codec\UpcastingJsonMessageCodec;
 use Wolfcharaa\MessageBus\Contract\Command;
 use Wolfcharaa\MessageBus\Contract\Message;
@@ -32,6 +35,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
 use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
 use Wolfcharaa\MessageBus\HandlerServices;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
@@ -132,7 +136,14 @@ final class IntegrationCompositionTest extends TestCase
 
     public function testStandardCodecsAreBuiltFromTheCompiledRegistry(): void
     {
-        $codecs = MessageCodecs::fromRegistry($this->registry());
+        $codecs = MessageCodecs::fromRegistry(
+            $this->registry(),
+            limits: new PayloadLimits(
+                maximumBytes: 10_000,
+                maximumJsonDepth: 16,
+                maximumNativeDepth: 16,
+            ),
+        );
 
         $json = new CompositionJsonCommand('json');
         $encodedJson = $codecs->encode($json);
@@ -224,6 +235,89 @@ final class IntegrationCompositionTest extends TestCase
                 self::fail('A persisted compatibility mismatch was accepted.');
             } catch (PayloadCodecMismatch|PayloadObjectGraphMismatch) {
                 self::assertSame(0, $codec->decodeCalls);
+            }
+        }
+    }
+
+    public function testPayloadLimitsRejectOversizedBytesBeforeAcceptanceOrDecoderInvocation(): void
+    {
+        $codec = new CompositionCustomCodec();
+        $codecs = new MessageCodecs(
+            [CompositionCustomCommand::class => $codec],
+            ['composition.custom' => [1 => $codec]],
+            new PayloadLimits(maximumBytes: 1),
+        );
+
+        try {
+            $codecs->encode(new CompositionCustomCommand());
+            self::fail('An oversized encoded payload was accepted.');
+        } catch (PayloadSizeExceeded $failure) {
+            self::assertSame('encode', $failure->operation);
+            self::assertSame('composition.custom', $failure->messageName);
+            self::assertSame(1, $failure->payloadVersion);
+            self::assertSame(1, $failure->maximumBytes);
+            self::assertSame(2, $failure->actualBytes);
+            self::assertSame(
+                'Payload encode size limit exceeded for message "composition.custom" v1: maximum 1 bytes, '
+                . 'got 2 bytes; delivery was not accepted.',
+                $failure->getMessage(),
+            );
+        }
+
+        try {
+            $codecs->decode(new EncodedPayload('composition.custom', 1, 'custom', '{}'));
+            self::fail('An oversized persisted payload reached its decoder.');
+        } catch (PayloadSizeExceeded $failure) {
+            self::assertSame('decode', $failure->operation);
+            self::assertSame(0, $codec->decodeCalls);
+            self::assertStringContainsString('decoder was not invoked', $failure->getMessage());
+        }
+    }
+
+    public function testPayloadAndBuiltInCodecDepthLimitsAreValidatedExactly(): void
+    {
+        $nativeGraph = (new PhpNativeTypeGraphCompiler())->compile(CompositionNativeCommand::class);
+        $cases = [
+            'negative bytes' => [
+                static fn(): PayloadLimits => new PayloadLimits(maximumBytes: -1),
+                'PayloadLimits maximumBytes must be zero or greater.',
+            ],
+            'zero JSON depth' => [
+                static fn(): PayloadLimits => new PayloadLimits(maximumJsonDepth: 0),
+                'PayloadLimits maximumJsonDepth must be at least 1.',
+            ],
+            'negative native depth' => [
+                static fn(): PayloadLimits => new PayloadLimits(maximumNativeDepth: -1),
+                'PayloadLimits maximumNativeDepth must be zero or greater.',
+            ],
+            'zero JSON codec depth' => [
+                static fn(): JsonMessageCodec => new JsonMessageCodec(CompositionJsonCommand::class, 0),
+                'JsonMessageCodec maximumJsonDepth must be at least 1.',
+            ],
+            'zero upcasting JSON codec depth' => [
+                static fn(): UpcastingJsonMessageCodec => new UpcastingJsonMessageCodec(
+                    CompositionJsonCommand::class,
+                    [],
+                    0,
+                ),
+                'UpcastingJsonMessageCodec maximumJsonDepth must be at least 1.',
+            ],
+            'negative native codec depth' => [
+                static fn(): PhpNativeMessageCodec => new PhpNativeMessageCodec(
+                    CompositionNativeCommand::class,
+                    $nativeGraph,
+                    -1,
+                ),
+                'PhpNativeMessageCodec maximumNativeDepth must be zero or greater.',
+            ],
+        ];
+
+        foreach ($cases as $case => [$operation, $message]) {
+            try {
+                $operation();
+                self::fail('Invalid payload limit was accepted: ' . $case);
+            } catch (\InvalidArgumentException $failure) {
+                self::assertSame($message, $failure->getMessage(), $case);
             }
         }
     }

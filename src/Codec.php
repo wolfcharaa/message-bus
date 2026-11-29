@@ -9,6 +9,7 @@ use Wolfcharaa\MessageBus\Attribute\Payload;
 use Wolfcharaa\MessageBus\Contract\Message;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
 use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 
@@ -50,6 +51,35 @@ final readonly class EncodedPayload
             'php-native' => 'application/vnd.php.serialized',
             default => 'application/octet-stream',
         };
+    }
+}
+
+/**
+ * Application-owned resource limits enforced by the durable codec boundary.
+ *
+ * A zero byte or native-depth limit preserves the previous library behavior:
+ * no application byte limit and the PHP runtime's default unserialize depth.
+ * JSON remains depth-bounded by default. Custom codecs receive the byte limit
+ * from MessageCodecs but own any additional parser-specific depth/count rules.
+ *
+ * @api application
+ */
+final readonly class PayloadLimits
+{
+    public function __construct(
+        public int $maximumBytes = 0,
+        public int $maximumJsonDepth = 512,
+        public int $maximumNativeDepth = 0,
+    ) {
+        if ($this->maximumBytes < 0) {
+            throw new \InvalidArgumentException('PayloadLimits maximumBytes must be zero or greater.');
+        }
+        if ($this->maximumJsonDepth < 1) {
+            throw new \InvalidArgumentException('PayloadLimits maximumJsonDepth must be at least 1.');
+        }
+        if ($this->maximumNativeDepth < 0) {
+            throw new \InvalidArgumentException('PayloadLimits maximumNativeDepth must be zero or greater.');
+        }
     }
 }
 
@@ -116,7 +146,12 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
     public function __construct(
         private string $messageClass,
         private array $upcasters,
-    ) {}
+        private int $maximumJsonDepth = 512,
+    ) {
+        if ($this->maximumJsonDepth < 1) {
+            throw new \InvalidArgumentException('UpcastingJsonMessageCodec maximumJsonDepth must be at least 1.');
+        }
+    }
 
     public function codecId(): string
     {
@@ -151,7 +186,7 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
     /** @return array<string, mixed> */
     private function jsonObject(string $payload): array
     {
-        $decoded = json_decode($payload, false, 512, JSON_THROW_ON_ERROR);
+        $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
         if (!$decoded instanceof \stdClass) {
             throw new \UnexpectedValueException('JSON message payload must decode to an object.');
         }
@@ -195,6 +230,7 @@ final readonly class MessageCodecs
     public function __construct(
         private array $encoders,
         private array $decoders,
+        private PayloadLimits $limits = new PayloadLimits(),
     ) {}
 
     /**
@@ -210,6 +246,7 @@ final readonly class MessageCodecs
         CompiledRegistry $registry,
         array $nativeConcretePaths = [],
         PhpNativeTypeGraphCompiler $nativeGraphCompiler = new PhpNativeTypeGraphCompiler(),
+        PayloadLimits $limits = new PayloadLimits(),
     ): self {
         $encoders = [];
         $decoders = [];
@@ -252,10 +289,11 @@ final readonly class MessageCodecs
             }
 
             $codec = match ($payload->codec) {
-                'json' => new JsonMessageCodec($messageClass),
+                'json' => new JsonMessageCodec($messageClass, $limits->maximumJsonDepth),
                 'php-native' => new PhpNativeMessageCodec(
                     $messageClass,
                     $nativeGraphCompiler->compile($messageClass, $nativeConcretePaths[$messageClass] ?? []),
+                    $limits->maximumNativeDepth,
                 ),
                 default => throw new \LogicException(
                     'Cannot automatically build codec "' . $payload->codec . '" for durable message '
@@ -274,7 +312,7 @@ final readonly class MessageCodecs
             $decoders[$messageName][$payload->version] = $codec;
         }
 
-        return new self($encoders, $decoders);
+        return new self($encoders, $decoders, $limits);
     }
 
     /** @param Message<mixed> $message */
@@ -299,13 +337,16 @@ final readonly class MessageCodecs
             );
         }
 
-        return new EncodedPayload(
+        $encoded = new EncodedPayload(
             $name,
             $payload->version,
             $payload->codec,
             $codec->encode($message),
             $codec->compatibilityFingerprint(),
         );
+        $this->assertBytes('encode', $encoded);
+
+        return $encoded;
     }
 
     /** @param class-string<Message<mixed>> $messageClass */
@@ -349,7 +390,23 @@ final readonly class MessageCodecs
             );
         }
 
+        $this->assertBytes('decode', $payload);
+
         return $codec->decode($payload->bytes);
+    }
+
+    private function assertBytes(string $operation, EncodedPayload $payload): void
+    {
+        $actualBytes = \strlen($payload->bytes);
+        if ($this->limits->maximumBytes > 0 && $actualBytes > $this->limits->maximumBytes) {
+            throw new PayloadSizeExceeded(
+                $operation,
+                $payload->messageName,
+                $payload->version,
+                $this->limits->maximumBytes,
+                $actualBytes,
+            );
+        }
     }
 }
 
@@ -363,7 +420,14 @@ final readonly class MessageCodecs
 final readonly class JsonMessageCodec implements MessageCodec
 {
     /** @param class-string<TMessage> $messageClass */
-    public function __construct(private string $messageClass) {}
+    public function __construct(
+        private string $messageClass,
+        private int $maximumJsonDepth = 512,
+    ) {
+        if ($this->maximumJsonDepth < 1) {
+            throw new \InvalidArgumentException('JsonMessageCodec maximumJsonDepth must be at least 1.');
+        }
+    }
 
     public function codecId(): string
     {
@@ -387,7 +451,7 @@ final readonly class JsonMessageCodec implements MessageCodec
 
     public function decode(string $payload): Message
     {
-        $decoded = json_decode($payload, false, 512, JSON_THROW_ON_ERROR);
+        $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
         if (!$decoded instanceof \stdClass) {
             throw new \UnexpectedValueException('JSON message payload must decode to an object.');
         }
@@ -420,7 +484,12 @@ final readonly class PhpNativeMessageCodec implements MessageCodec
     public function __construct(
         private string $messageClass,
         private PhpNativeTypeGraph $typeGraph,
-    ) {}
+        private int $maximumNativeDepth = 0,
+    ) {
+        if ($this->maximumNativeDepth < 0) {
+            throw new \InvalidArgumentException('PhpNativeMessageCodec maximumNativeDepth must be zero or greater.');
+        }
+    }
 
     public function codecId(): string
     {
@@ -439,7 +508,11 @@ final readonly class PhpNativeMessageCodec implements MessageCodec
 
     public function decode(string $payload): Message
     {
-        $message = unserialize($payload, ['allowed_classes' => $this->typeGraph->classes]);
+        $options = ['allowed_classes' => $this->typeGraph->classes];
+        if ($this->maximumNativeDepth > 0) {
+            $options['max_depth'] = $this->maximumNativeDepth;
+        }
+        $message = unserialize($payload, $options);
         if (!$message instanceof $this->messageClass) {
             throw new \UnexpectedValueException('Native payload did not produce the declared message type.');
         }

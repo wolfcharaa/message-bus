@@ -22,7 +22,7 @@ Ready process-local PostgreSQL composition for dispatch, workers and operations.
 Declares durable delivery for one Command owner or Event subscription.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy)`
 
 ### `Wolfcharaa\MessageBus\Attribute\Handler`
 
@@ -30,28 +30,28 @@ Marks one public handler method, its stable delivery identity, and local
 
 - Вид: `class`
 - `__construct(?string $subscriptionId = NULL, ?string $bindingId = NULL, array $middleware = array (
-)): mixed`
+))`
 
 ### `Wolfcharaa\MessageBus\Attribute\MessageName`
 
 Declares the canonical durable wire identity of a Command or Event.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 
 ### `Wolfcharaa\MessageBus\Attribute\Payload`
 
 Declares the current payload version and codec identity for durable messages.
 
 - Вид: `class`
-- `__construct(int $version = 1, string $codec = 'json'): mixed`
+- `__construct(int $version = 1, string $codec = 'json')`
 
 ### `Wolfcharaa\MessageBus\Codec\EncodedPayload`
 
 Canonical versioned payload at the durable boundary.
 
 - Вид: `class`
-- `__construct(string $messageName, int $version, string $codec, string $bytes, ?string $objectGraphFingerprint = NULL): mixed`
+- `__construct(string $messageName, int $version, string $codec, string $bytes, ?string $objectGraphFingerprint = NULL)`
 - `contentType(): string`
 
 ### `Wolfcharaa\MessageBus\Codec\MessageCodecs`
@@ -59,19 +59,26 @@ Canonical versioned payload at the durable boundary.
 Exact per-message/per-version codec registry.
 
 - Вид: `class`
-- `__construct(array $encoders, array $decoders): mixed`
+- `__construct(array $encoders, array $decoders, Wolfcharaa\MessageBus\Codec\PayloadLimits $limits = new Wolfcharaa\MessageBus\Codec\PayloadLimits)`
 - `canEncode(string $messageClass): bool`
 - `decode(Wolfcharaa\MessageBus\Codec\EncodedPayload $payload): Wolfcharaa\MessageBus\Contract\Message`
 - `encode(Wolfcharaa\MessageBus\Contract\Message $message): Wolfcharaa\MessageBus\Codec\EncodedPayload`
 - `static fromRegistry(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, array $nativeConcretePaths = array (
-), Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler $nativeGraphCompiler = new Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler): Wolfcharaa\MessageBus\Codec\MessageCodecs`
+), Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler $nativeGraphCompiler = new Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler, Wolfcharaa\MessageBus\Codec\PayloadLimits $limits = new Wolfcharaa\MessageBus\Codec\PayloadLimits): Wolfcharaa\MessageBus\Codec\MessageCodecs`
+
+### `Wolfcharaa\MessageBus\Codec\PayloadLimits`
+
+Application-owned resource limits enforced by the durable codec boundary.
+
+- Вид: `class`
+- `__construct(int $maximumBytes = 0, int $maximumJsonDepth = 512, int $maximumNativeDepth = 0)`
 
 ### `Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraph`
 
 Normalized per-message native serialization graph and compatibility hash.
 
 - Вид: `class`
-- `__construct(array $classes, array $classMetadata, array $properties, string $fingerprint): mixed`
+- `__construct(array $classes, array $classMetadata, array $properties, string $fingerprint)`
 - `toJson(): string`
 
 ### `Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler`
@@ -101,7 +108,7 @@ Read-only cooperative cancellation capability exposed to long handlers.
 Default immutable context.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Context\MessageContextSeed $seed): mixed`
+- `__construct(Wolfcharaa\MessageBus\Context\MessageContextSeed $seed)`
 - `cancellation(): Wolfcharaa\MessageBus\Context\CancellationSignal`
 - `dispatch(Wolfcharaa\MessageBus\Contract\Message $message): mixed`
 - `metadata(): Wolfcharaa\MessageBus\Metadata\MessageMetadata`
@@ -121,7 +128,7 @@ Exact fixed factory map for applications that do not need scoped resolution.
 
 - Вид: `class`
 - `__construct(array $factories = array (
-)): mixed`
+))`
 - `factory(string $context): Wolfcharaa\MessageBus\Context\MessageContextFactory`
 - `has(string $context): bool`
 
@@ -130,7 +137,7 @@ Exact fixed factory map for applications that do not need scoped resolution.
 Restricted input from which a context factory creates one invocation context.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Contract\MessageBus $dispatcher, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Context\CancellationSignal $cancellation): mixed`
+- `__construct(Wolfcharaa\MessageBus\Contract\MessageBus $dispatcher, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Context\CancellationSignal $cancellation)`
 
 ### `Wolfcharaa\MessageBus\Context\NullCancellationSignal`
 
@@ -142,13 +149,13 @@ Cancellation signal for inline execution and non-cancellable work.
 
 ### `Wolfcharaa\MessageBus\Contract\Command`
 
-
+Durable command accepted for exactly one compiled target.
 
 - Вид: `interface`
 
 ### `Wolfcharaa\MessageBus\Contract\Event`
 
-
+Published event with independently inline or durable subscriptions.
 
 - Вид: `interface`
 
@@ -167,13 +174,13 @@ Single application dispatch boundary for all four message roles.
 
 ### `Wolfcharaa\MessageBus\Contract\Query`
 
-
+Immediate read message whose single handler returns TResult.
 
 - Вид: `interface`
 
 ### `Wolfcharaa\MessageBus\Contract\Request`
 
-
+Immediate request message whose single handler returns TResult.
 
 - Вид: `interface`
 
@@ -182,7 +189,7 @@ Single application dispatch boundary for all four message roles.
 Main v7 runtime implementing the single generic dispatch boundary.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver $middleware = new Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares, ?Wolfcharaa\MessageBus\DurableRuntime $durable = NULL, Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator, Wolfcharaa\MessageBus\Metadata\MetadataSchema $metadataSchema = new Wolfcharaa\MessageBus\Metadata\MetadataSchema, ?Wolfcharaa\MessageBus\Metadata\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\MessageBus\Observability\RuntimeObserver $observer = new Wolfcharaa\MessageBus\Observability\NullRuntimeObserver, Wolfcharaa\MessageBus\Observability\ObserverFailureSink $observerFailureSink = new Wolfcharaa\MessageBus\Observability\NullObserverFailureSink): mixed`
+- `__construct(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver $middleware = new Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares, ?Wolfcharaa\MessageBus\DurableRuntime $durable = NULL, Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator, Wolfcharaa\MessageBus\Metadata\MetadataSchema $metadataSchema = new Wolfcharaa\MessageBus\Metadata\MetadataSchema, ?Wolfcharaa\MessageBus\Metadata\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\MessageBus\Observability\RuntimeObserver $observer = new Wolfcharaa\MessageBus\Observability\NullRuntimeObserver, Wolfcharaa\MessageBus\Observability\ObserverFailureSink $observerFailureSink = new Wolfcharaa\MessageBus\Observability\NullObserverFailureSink)`
 - `dispatch(Wolfcharaa\MessageBus\Contract\Message $message): mixed`
 
 ### `Wolfcharaa\MessageBus\Delivery\CancellationOutcome`
@@ -204,7 +211,7 @@ Observable cancellation race outcome.
 Immutable result of one idempotent cancellation request.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\CancellationOutcome $outcome, DateTimeImmutable $recordedAt): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\CancellationOutcome $outcome, DateTimeImmutable $recordedAt)`
 
 ### `Wolfcharaa\MessageBus\Delivery\ControlActor`
 
@@ -212,14 +219,14 @@ Trusted audit metadata supplied after application authorization.
 
 - Вид: `class`
 - `__construct(string $actor, string $reason, ?string $reference = NULL, ?string $operationId = NULL, ?string $idempotencyKey = NULL, array $metadata = array (
-)): mixed`
+))`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance`
 
 Explicit bounded recovery and retention operations for schedulers/operators.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend)`
 - `prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\MessageBus\Delivery\MaintenanceReport`
 - `recoverExpired(int $limit): Wolfcharaa\MessageBus\Delivery\MaintenanceReport`
 
@@ -228,7 +235,7 @@ Explicit bounded recovery and retention operations for schedulers/operators.
 Application-facing status and recovery operations.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend)`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `replay(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\ReplayReceipt`
 - `status(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId): ?Wolfcharaa\MessageBus\Delivery\DeliveryStatus`
@@ -238,7 +245,7 @@ Application-facing status and recovery operations.
 Complete typed policy map resolved during composition.
 
 - Вид: `class`
-- `__construct(iterable $policies): mixed`
+- `__construct(iterable $policies)`
 - `get(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id): Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
 - `getByValue(string $value): Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
 - `has(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id): bool`
@@ -250,7 +257,7 @@ Fully resolved and persisted retry/deadline/priority/attempt policy.
 
 - Вид: `class`
 - `__construct(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (
-)): mixed`
+))`
 - `value(): string`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryState`
@@ -276,7 +283,7 @@ Current backend-neutral lifecycle state of one target delivery.
 Snapshot of the current state; it is not an immutable history record.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Identity\MessageId $messageId, string $targetId, Wolfcharaa\MessageBus\Delivery\DeliveryState $state, int $attempts, DateTimeImmutable $updatedAt, ?string $lastFailureCategory = NULL, ?Wolfcharaa\MessageBus\Identity\AttemptId $lastFailureAttemptId = NULL, ?Wolfcharaa\MessageBus\Observability\FailureDiagnostic $lastFailure = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Identity\MessageId $messageId, string $targetId, Wolfcharaa\MessageBus\Delivery\DeliveryState $state, int $attempts, DateTimeImmutable $updatedAt, ?string $lastFailureCategory = NULL, ?Wolfcharaa\MessageBus\Identity\AttemptId $lastFailureAttemptId = NULL, ?Wolfcharaa\MessageBus\Observability\FailureDiagnostic $lastFailure = NULL)`
 
 ### `Wolfcharaa\MessageBus\Delivery\FailureCategory`
 
@@ -298,14 +305,14 @@ Failure category controls retry without coupling handlers to a transport.
 Classification outcome retaining a failure raised by the classifier itself.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\FailureCategory $category, ?Throwable $classifierFailure = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\FailureCategory $category, ?Throwable $classifierFailure = NULL)`
 
 ### `Wolfcharaa\MessageBus\Delivery\FailureClassifiers`
 
 Ordered classifier chain with a retryable fallback inside the persisted policy budget.
 
 - Вид: `class`
-- `__construct(?Wolfcharaa\MessageBus\Delivery\FailureClassifier $application = NULL): mixed`
+- `__construct(?Wolfcharaa\MessageBus\Delivery\FailureClassifier $application = NULL)`
 - `classify(Throwable $failure): Wolfcharaa\MessageBus\Delivery\FailureCategory`
 - `classifyDetailed(Throwable $failure): Wolfcharaa\MessageBus\Delivery\FailureClassification`
 
@@ -314,42 +321,42 @@ Ordered classifier chain with a retryable fallback inside the persisted policy b
 Bounded maintenance operation counters.
 
 - Вид: `class`
-- `__construct(int $examined, int $changed, bool $hasMore): mixed`
+- `__construct(int $examined, int $changed, bool $hasMore)`
 
 ### `Wolfcharaa\MessageBus\Delivery\ReplayReceipt`
 
 Replay acceptance links old and new immutable delivery histories.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $originalDeliveryId, Wolfcharaa\MessageBus\Identity\DeliveryId $newDeliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $originalDeliveryId, Wolfcharaa\MessageBus\Identity\DeliveryId $newDeliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy)`
 
 ### `Wolfcharaa\MessageBus\DurableRuntime`
 
 Cohesive durable capability required by Command and durable Event routes.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles)`
 
 ### `Wolfcharaa\MessageBus\Exception\CleanupFailed`
 
 Raised when cleanup fails while another throwable is already primary.
 
 - Вид: `class`
-- `__construct(string $operation, Throwable $primaryFailure, array $cleanupFailures): mixed`
+- `__construct(string $operation, Throwable $primaryFailure, array $cleanupFailures)`
 
 ### `Wolfcharaa\MessageBus\Exception\CommandNotAccepted`
 
 Raised when a Command could not reach durable acceptance.
 
 - Вид: `class`
-- `__construct(string $message, int $code = 0, ?Throwable $previous = NULL, ?Wolfcharaa\MessageBus\Identity\MessageId $messageId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?Wolfcharaa\MessageBus\Observability\FailureStage $stage = NULL): mixed`
+- `__construct(string $message, int $code = 0, ?Throwable $previous = NULL, ?Wolfcharaa\MessageBus\Identity\MessageId $messageId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?Wolfcharaa\MessageBus\Observability\FailureStage $stage = NULL)`
 
 ### `Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed`
 
 Raised when a delivery failure and its fenced settlement both fail.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Identity\AttemptId $attemptId, Throwable $primaryFailure, Throwable $settlementFailure): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Identity\AttemptId $attemptId, Throwable $primaryFailure, Throwable $settlementFailure)`
 
 ### `Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure`
 
@@ -363,21 +370,28 @@ Stable configuration/registry diagnostic promoted to an exception.
 
 - Вид: `class`
 - `__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (
-), ?Throwable $previous = NULL): mixed`
+), ?Throwable $previous = NULL)`
 
 ### `Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch`
 
 Stored payload selected a codec different from the registered version decoder.
 
 - Вид: `class`
-- `__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec): mixed`
+- `__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec)`
 
 ### `Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch`
 
 Stored payload object graph differs from the graph accepted by its decoder.
 
 - Вид: `class`
-- `__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint): mixed`
+- `__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint)`
+
+### `Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded`
+
+Encoded payload exceeded the application-configured durable byte boundary.
+
+- Вид: `class`
+- `__construct(string $operation, string $messageName, int $payloadVersion, int $maximumBytes, int $actualBytes)`
 
 ### `Wolfcharaa\MessageBus\Exception\PublicationFailed`
 
@@ -385,7 +399,7 @@ Raised after every Event subscription was attempted and at least one failed.
 
 - Вид: `class`
 - `__construct(Wolfcharaa\MessageBus\Receipt\PublicationReceipt $receipt, array $failures = array (
-)): mixed`
+))`
 
 ### `Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure`
 
@@ -398,7 +412,7 @@ Explicit terminal classification for a known handler failure.
 Exact fixed object map for applications that do not need scoped resolution.
 
 - Вид: `class`
-- `__construct(array $services): mixed`
+- `__construct(array $services)`
 - `get(string $class): object`
 - `has(string $class): bool`
 
@@ -407,21 +421,21 @@ Exact fixed object map for applications that do not need scoped resolution.
 One retained target execution protected by the atomic boundary.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentity $identity, Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, DateTimeImmutable $retainUntil): mixed`
+- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentity $identity, Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, DateTimeImmutable $retainUntil)`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentity`
 
 Stable target-scoped idempotency identity and intent fingerprint.
 
 - Вид: `class`
-- `__construct(string $targetId, Wolfcharaa\MessageBus\Idempotency\IdempotencyKey $key, Wolfcharaa\MessageBus\Idempotency\IntentFingerprint $fingerprint): mixed`
+- `__construct(string $targetId, Wolfcharaa\MessageBus\Idempotency\IdempotencyKey $key, Wolfcharaa\MessageBus\Idempotency\IntentFingerprint $fingerprint)`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolvers`
 
 Complete target-scoped resolver map; duplicate declarations fail closed.
 
 - Вид: `class`
-- `__construct(array $resolvers): mixed`
+- `__construct(array $resolvers)`
 - `has(string $targetId): bool`
 - `resolve(Wolfcharaa\MessageBus\Contract\Message $message, string $targetId): Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentity`
 - `targetIds(): array`
@@ -431,7 +445,7 @@ Complete target-scoped resolver map; duplicate declarations fail closed.
 Normalized application idempotency key; persistence stores only its digest.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `digest(): string`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance`
@@ -457,35 +471,35 @@ Atomic idempotency outcome.
 Result of an atomic target effect.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyOutcome $outcome): mixed`
+- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyOutcome $outcome)`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime`
 
 Complete runtime capability enabled only for targets declared idempotent.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolvers $identities, Wolfcharaa\MessageBus\Idempotency\AtomicIdempotencyBoundary $boundary): mixed`
+- `__construct(Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolvers $identities, Wolfcharaa\MessageBus\Idempotency\AtomicIdempotencyBoundary $boundary)`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IntentFingerprint`
 
 Versioned digest of canonical business intent.
 
 - Вид: `class`
-- `__construct(string $algorithm, int $version, string $digest): mixed`
+- `__construct(string $algorithm, int $version, string $digest)`
 
 ### `Wolfcharaa\MessageBus\Idempotency\TargetIdempotencyResolver`
 
 One exact target-to-resolver declaration used by registry validation.
 
 - Вид: `class`
-- `__construct(string $targetId, Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolver $resolver): mixed`
+- `__construct(string $targetId, Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolver $resolver)`
 
 ### `Wolfcharaa\MessageBus\Identity\AttemptId`
 
 Stable identity of one claimed execution attempt.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `__toString(): string`
 
 ### `Wolfcharaa\MessageBus\Identity\CorrelationId`
@@ -493,7 +507,7 @@ Stable identity of one claimed execution attempt.
 Correlates a top-level dispatch and all causally nested messages.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `__toString(): string`
 
 ### `Wolfcharaa\MessageBus\Identity\DeliveryId`
@@ -501,7 +515,7 @@ Correlates a top-level dispatch and all causally nested messages.
 Stable identity of one independently tracked durable target delivery.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `__toString(): string`
 
 ### `Wolfcharaa\MessageBus\Identity\LeaseToken`
@@ -509,7 +523,7 @@ Stable identity of one independently tracked durable target delivery.
 Opaque fenced credential for compare-and-set attempt settlement.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `__toString(): string`
 
 ### `Wolfcharaa\MessageBus\Identity\MessageId`
@@ -517,7 +531,7 @@ Opaque fenced credential for compare-and-set attempt settlement.
 Stable identity shared by all deliveries produced by one dispatch.
 
 - Вид: `class`
-- `__construct(string $value): mixed`
+- `__construct(string $value)`
 - `__toString(): string`
 
 ### `Wolfcharaa\MessageBus\Metadata\MessageMetadata`
@@ -526,7 +540,7 @@ Immutable portable application metadata carried across process boundaries.
 
 - Вид: `class`
 - `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, Wolfcharaa\MessageBus\Identity\CorrelationId $correlationId, ?Wolfcharaa\MessageBus\Identity\MessageId $causationId, DateTimeImmutable $createdAt, array $application = array (
-)): mixed`
+))`
 
 ### `Wolfcharaa\MessageBus\Metadata\MetadataSchema`
 
@@ -534,7 +548,7 @@ Validates keys allowed in application metadata and rejects system spoofing.
 
 - Вид: `class`
 - `__construct(array $allowedKeys = array (
-)): mixed`
+))`
 - `validate(array $values): void`
 
 ### `Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares`
@@ -543,7 +557,7 @@ Composes global, delivery-policy, and handler-local middleware in that order.
 
 - Вид: `class`
 - `__construct(array $global = array (
-)): mixed`
+))`
 - `for(Wolfcharaa\MessageBus\Registry\HandlerBinding $binding, Wolfcharaa\MessageBus\HandlerServiceResolver $services, ?Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy = NULL): array`
 
 ### `Wolfcharaa\MessageBus\Observability\FailureDiagnostic`
@@ -551,7 +565,7 @@ Composes global, delivery-policy, and handler-local middleware in that order.
 Safe machine-readable failure details shared by events and retained status.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Observability\FailureStage $stage, string $failureClass, ?string $relatedFailureClass = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Observability\FailureStage $stage, string $failureClass, ?string $relatedFailureClass = NULL)`
 - `encode(): string`
 - `normalized(): array`
 - `static fromThrowable(Wolfcharaa\MessageBus\Observability\FailureStage $stage, Throwable $failure, ?Throwable $relatedFailure = NULL): Wolfcharaa\MessageBus\Observability\FailureDiagnostic`
@@ -606,7 +620,7 @@ Default zero-cost observer.
 Safe typed library fact; business payload and credentials are never included.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Observability\RuntimeEventType $type, DateTimeImmutable $occurredAt, ?Wolfcharaa\MessageBus\Identity\MessageId $messageId = NULL, ?Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId = NULL, ?Wolfcharaa\MessageBus\Identity\CorrelationId $correlationId = NULL, ?Wolfcharaa\MessageBus\Identity\MessageId $causationId = NULL, ?Wolfcharaa\MessageBus\Identity\AttemptId $attemptId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?string $workerId = NULL, ?string $route = NULL, ?string $profile = NULL, ?int $attemptNumber = NULL, ?int $durationMicroseconds = NULL, ?string $outcome = NULL, ?string $failureCategory = NULL, ?string $failureClass = NULL, ?string $errorFingerprint = NULL, int $schemaVersion = 1, ?string $failureCode = NULL, ?string $failureStage = NULL, ?string $failureSummary = NULL, ?string $relatedFailureClass = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Observability\RuntimeEventType $type, DateTimeImmutable $occurredAt, ?Wolfcharaa\MessageBus\Identity\MessageId $messageId = NULL, ?Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId = NULL, ?Wolfcharaa\MessageBus\Identity\CorrelationId $correlationId = NULL, ?Wolfcharaa\MessageBus\Identity\MessageId $causationId = NULL, ?Wolfcharaa\MessageBus\Identity\AttemptId $attemptId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?string $workerId = NULL, ?string $route = NULL, ?string $profile = NULL, ?int $attemptNumber = NULL, ?int $durationMicroseconds = NULL, ?string $outcome = NULL, ?string $failureCategory = NULL, ?string $failureClass = NULL, ?string $errorFingerprint = NULL, int $schemaVersion = 1, ?string $failureCode = NULL, ?string $failureStage = NULL, ?string $failureSummary = NULL, ?string $relatedFailureClass = NULL)`
 - `normalized(): array`
 - `severity(): Wolfcharaa\MessageBus\Observability\RuntimeEventSeverity`
 
@@ -646,14 +660,14 @@ Stable runtime fact category emitted by the package.
 Historical receipt proving initial Command staging or acceptance only.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, Wolfcharaa\MessageBus\Receipt\PublicationEntry $entry): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, Wolfcharaa\MessageBus\Receipt\PublicationEntry $entry)`
 
 ### `Wolfcharaa\MessageBus\Receipt\PublicationEntry`
 
 Immutable initial outcome of one target at dispatch time.
 
 - Вид: `class`
-- `__construct(string $targetId, Wolfcharaa\MessageBus\Receipt\PublicationOutcome $outcome, ?Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId = NULL, ?string $failureCategory = NULL, ?string $failureSummary = NULL, ?string $failureClass = NULL): mixed`
+- `__construct(string $targetId, Wolfcharaa\MessageBus\Receipt\PublicationOutcome $outcome, ?Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId = NULL, ?string $failureCategory = NULL, ?string $failureSummary = NULL, ?string $failureClass = NULL)`
 
 ### `Wolfcharaa\MessageBus\Receipt\PublicationOutcome`
 
@@ -673,7 +687,7 @@ Initial observable outcome of one subscription or Command target.
 Aggregate Event publication receipt including every independent target.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, array $entries): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, array $entries)`
 - `isComplete(): bool`
 
 ### `Wolfcharaa\MessageBus\Routing\DeliveryRoute`
@@ -681,7 +695,7 @@ Aggregate Event publication receipt including every independent target.
 Immutable route for one independently tracked target.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy)`
 - `profileValue(): string`
 
 ### `Wolfcharaa\MessageBus\Routing\DeliveryRoutes`
@@ -689,7 +703,7 @@ Immutable route for one independently tracked target.
 Complete deterministic route map; no environment fallback occurs at runtime.
 
 - Вид: `class`
-- `__construct(array $routes): mixed`
+- `__construct(array $routes)`
 - `has(Wolfcharaa\MessageBus\Registry\HandlerBinding $binding): bool`
 - `route(Wolfcharaa\MessageBus\Registry\HandlerBinding $binding): Wolfcharaa\MessageBus\Routing\DeliveryRoute`
 - `static fromRegistry(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry): Wolfcharaa\MessageBus\Routing\DeliveryRoutes`
@@ -699,7 +713,7 @@ Complete deterministic route map; no environment fallback occurs at runtime.
 Claims and executes one fenced durable attempt.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Contract\MessageBus $dispatcher, Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver $middleware = new Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares, Wolfcharaa\MessageBus\Delivery\FailureClassifiers $classifiers = new Wolfcharaa\MessageBus\Delivery\FailureClassifiers, Wolfcharaa\MessageBus\Observability\RuntimeObserver $observer = new Wolfcharaa\MessageBus\Observability\NullRuntimeObserver, Wolfcharaa\MessageBus\Observability\ObserverFailureSink $observerFailureSink = new Wolfcharaa\MessageBus\Observability\NullObserverFailureSink, Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\MessageBus\Observability\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\MessageBus\Observability\NullRuntimeFailureSink): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Contract\MessageBus $dispatcher, Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver $middleware = new Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares, Wolfcharaa\MessageBus\Delivery\FailureClassifiers $classifiers = new Wolfcharaa\MessageBus\Delivery\FailureClassifiers, Wolfcharaa\MessageBus\Observability\RuntimeObserver $observer = new Wolfcharaa\MessageBus\Observability\NullRuntimeObserver, Wolfcharaa\MessageBus\Observability\ObserverFailureSink $observerFailureSink = new Wolfcharaa\MessageBus\Observability\NullObserverFailureSink, Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\MessageBus\Observability\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\MessageBus\Observability\NullRuntimeFailureSink)`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
 - `claim(Wolfcharaa\MessageBus\Worker\WorkerProfile $profile, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
 - `execute(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, ?int $childPid = NULL, string $workerId = 'unknown', string $profile = 'unknown'): Wolfcharaa\MessageBus\Worker\WorkerIteration`
@@ -736,7 +750,7 @@ Observable result of one idempotent pause/resume operation.
 Receipt for a revisioned worker control change.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\WorkerControlState $state, Wolfcharaa\MessageBus\Worker\WorkerControlOutcome $outcome, ?string $operationId = NULL, ?DateTimeImmutable $acceptedAt = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerDesiredState $previousDesiredState = NULL, bool $duplicate = false): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerControlState $state, Wolfcharaa\MessageBus\Worker\WorkerControlOutcome $outcome, ?string $operationId = NULL, ?DateTimeImmutable $acceptedAt = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerDesiredState $previousDesiredState = NULL, bool $duplicate = false)`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerControlScope`
 
@@ -751,7 +765,7 @@ Stable global or profile worker-control scope.
 Revisioned desired-state snapshot.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\WorkerControlScope $scope, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $desiredState, int $revision, DateTimeImmutable $updatedAt): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerControlScope $scope, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $desiredState, int $revision, DateTimeImmutable $updatedAt)`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerDesiredState`
 
@@ -782,7 +796,7 @@ Result of one bounded worker iteration.
 Complete worker-pool identity and process policy.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false)`
 - `value(): string`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerProfiles`
@@ -790,7 +804,7 @@ Complete worker-pool identity and process policy.
 Complete immutable worker topology keyed by exact application enum cases.
 
 - Вид: `class`
-- `__construct(iterable $profiles): mixed`
+- `__construct(iterable $profiles)`
 - `get(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id): Wolfcharaa\MessageBus\Worker\WorkerProfile`
 - `has(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id): bool`
 - `references(): array`
@@ -800,14 +814,14 @@ Complete immutable worker topology keyed by exact application enum cases.
 Bounded dry-run/execute counters for stale worker facts.
 
 - Вид: `class`
-- `__construct(int $statuses, int $operations, bool $executed, bool $hasMore): mixed`
+- `__construct(int $statuses, int $operations, bool $executed, bool $hasMore)`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerStatus`
 
 Current liveness snapshot reported by one parent supervisor.
 
 - Вид: `class`
-- `__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\MessageBus\Worker\WorkerDesiredState::Running, bool $stale = false, bool $drained = false): mixed`
+- `__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\MessageBus\Worker\WorkerDesiredState::Running, bool $stale = false, bool $drained = false)`
 - `activity(): string`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerStatusFilter`
@@ -815,7 +829,7 @@ Current liveness snapshot reported by one parent supervisor.
 Read-only worker status filter and liveness horizon.
 
 - Вид: `class`
-- `__construct(?string $profile = NULL, ?string $instance = NULL, int $staleAfterSeconds = 30): mixed`
+- `__construct(?string $profile = NULL, ?string $instance = NULL, int $staleAfterSeconds = 30)`
 
 ## Spi
 
@@ -856,28 +870,28 @@ Resolves the exact context factory from the current application scope.
 Claimed work plus its fenced attempt credential.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery, Wolfcharaa\MessageBus\Delivery\DeliveryAttempt $attempt, Wolfcharaa\MessageBus\Identity\LeaseToken $leaseToken, DateTimeImmutable $leaseExpiresAt): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery, Wolfcharaa\MessageBus\Delivery\DeliveryAttempt $attempt, Wolfcharaa\MessageBus\Identity\LeaseToken $leaseToken, DateTimeImmutable $leaseExpiresAt)`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 
 Result of a successful durable staging/acceptance operation.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryState $state): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryState $state)`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryAttempt`
 
 One immutable execution attempt in delivery history.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\AttemptId $attemptId, Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, int $number, DateTimeImmutable $startedAt, ?DateTimeImmutable $finishedAt = NULL, ?string $outcome = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\AttemptId $attemptId, Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, int $number, DateTimeImmutable $startedAt, ?DateTimeImmutable $finishedAt = NULL, ?string $outcome = NULL)`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryDraft`
 
 Durable acceptance input for one target.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Codec\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy, ?Wolfcharaa\MessageBus\Identity\DeliveryId $replayOf = NULL, Wolfcharaa\MessageBus\Registry\MessageRole $role = Wolfcharaa\MessageBus\Registry\MessageRole::Command): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Codec\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy, ?Wolfcharaa\MessageBus\Identity\DeliveryId $replayOf = NULL, Wolfcharaa\MessageBus\Registry\MessageRole $role = Wolfcharaa\MessageBus\Registry\MessageRole::Command)`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId`
 
@@ -1069,7 +1083,7 @@ Application-owned identifier for one worker pool and durable queue.
 Deterministic process-local conformance/test backend.
 
 - Вид: `class`
-- `__construct(Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator): mixed`
+- `__construct(Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator)`
 - `accept(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery): Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
@@ -1088,7 +1102,7 @@ Deterministic process-local conformance/test backend.
 PostgreSQL atomic idempotency boundary sharing the application's PDO transaction.
 
 - Вид: `class`
-- `__construct(PDO $pdo, string $schema = 'public'): mixed`
+- `__construct(PDO $pdo, string $schema = 'public')`
 - `execute(Wolfcharaa\MessageBus\Idempotency\IdempotencyAttempt $attempt, callable $effect): Wolfcharaa\MessageBus\Idempotency\IdempotencyResult`
 
 ### `Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend`
@@ -1096,7 +1110,7 @@ PostgreSQL atomic idempotency boundary sharing the application's PDO transaction
 PostgreSQL durable backend using database time, SKIP LOCKED and fenced CAS.
 
 - Вид: `class`
-- `__construct(PDO $pdo, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator, string $schema = 'public'): mixed`
+- `__construct(PDO $pdo, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator, string $schema = 'public')`
 - `accept(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery): Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
@@ -1115,7 +1129,7 @@ PostgreSQL durable backend using database time, SKIP LOCKED and fenced CAS.
 PostgreSQL bounded retention adapter; dry-run is selected by the caller.
 
 - Вид: `class`
-- `__construct(PDO $pdo, string $schema = 'public'): mixed`
+- `__construct(PDO $pdo, string $schema = 'public')`
 - `pruneExpired(DateTimeImmutable $at, int $limit, bool $execute): Wolfcharaa\MessageBus\Delivery\MaintenanceReport`
 
 ### `Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager`
@@ -1123,7 +1137,7 @@ PostgreSQL bounded retention adapter; dry-run is selected by the caller.
 Applies and validates immutable package migrations using host-owned tooling.
 
 - Вид: `class`
-- `__construct(PDO $pdo, string $schema = 'public', Wolfcharaa\MessageBus\Adapter\Postgres\SchemaManifest $manifest = new Wolfcharaa\MessageBus\Adapter\Postgres\SchemaManifest): mixed`
+- `__construct(PDO $pdo, string $schema = 'public', Wolfcharaa\MessageBus\Adapter\Postgres\SchemaManifest $manifest = new Wolfcharaa\MessageBus\Adapter\Postgres\SchemaManifest)`
 - `installationFingerprint(): string`
 - `migrate(): void`
 - `validate(): void`
@@ -1134,7 +1148,7 @@ Applies and validates immutable package migrations using host-owned tooling.
 PostgreSQL revisioned worker control and status adapter.
 
 - Вид: `class`
-- `__construct(PDO $pdo, string $schema = 'public'): mixed`
+- `__construct(PDO $pdo, string $schema = 'public')`
 - `pause(Wolfcharaa\MessageBus\Worker\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\MessageBus\Worker\WorkerControlReceipt`
 - `prune(DateTimeImmutable $olderThan, int $limit, bool $execute): Wolfcharaa\MessageBus\Worker\WorkerPruneReport`
 - `report(Wolfcharaa\MessageBus\Worker\WorkerStatus $status): void`
@@ -1147,7 +1161,7 @@ PostgreSQL revisioned worker control and status adapter.
 Loads the ordered append-only packaged migration manifest fail-closed.
 
 - Вид: `class`
-- `__construct(?string $resources = NULL): mixed`
+- `__construct(?string $resources = NULL)`
 - `catalog(): array`
 - `migrations(): array`
 
@@ -1156,7 +1170,7 @@ Loads the ordered append-only packaged migration manifest fail-closed.
 One immutable package migration plus its verified artifact hash.
 
 - Вид: `class`
-- `__construct(string $component, string $migrationId, string $sql, string $checksum): mixed`
+- `__construct(string $component, string $migrationId, string $sql, string $checksum)`
 - `key(): string`
 
 ### `Wolfcharaa\MessageBus\Adapter\Psr\Container\PsrContainerHandlerServiceResolver`
@@ -1164,7 +1178,7 @@ One immutable package migration plus its verified artifact hash.
 Resolves compiled handlers and their middleware from a PSR-11 container
 
 - Вид: `class`
-- `__construct(Psr\Container\ContainerInterface $container): mixed`
+- `__construct(Psr\Container\ContainerInterface $container)`
 - `get(string $class): object`
 - `has(string $class): bool`
 
@@ -1174,10 +1188,10 @@ Optional Symfony Console composition; core does not require Symfony.
 
 - Вид: `class`
 - `static delivery(Wolfcharaa\MessageBus\Delivery\DeliveryOperations $operations, Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance $maintenance, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies): Symfony\Component\Console\Application`
-- `static doctor(string $artifactPath, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30): Symfony\Component\Console\Application`
+- `static doctor(string $artifactPath, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL): Symfony\Component\Console\Application`
 - `static idempotency(Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance $maintenance): Symfony\Component\Console\Application`
 - `static registerDelivery(Symfony\Component\Console\Application $application, Wolfcharaa\MessageBus\Delivery\DeliveryOperations $operations, Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance $maintenance, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies): void`
-- `static registerDoctor(Symfony\Component\Console\Application $application, string $artifactPath, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30): void`
+- `static registerDoctor(Symfony\Component\Console\Application $application, string $artifactPath, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL): void`
 - `static registerIdempotency(Symfony\Component\Console\Application $application, Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance $maintenance): void`
 - `static registerRegistry(Symfony\Component\Console\Application $application, Wolfcharaa\MessageBus\Registry\RegistryCompiler $compiler, Wolfcharaa\MessageBus\Registry\RegistryClassSource $source, string $artifactPath, ?string $applicationBuildId = NULL): void`
 - `static registerSchema(Symfony\Component\Console\Application $application, Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager $schema): void`
@@ -1191,7 +1205,7 @@ Optional Symfony Console composition; core does not require Symfony.
 JSON codec for immutable DTO messages with public constructor properties.
 
 - Вид: `class`
-- `__construct(string $messageClass): mixed`
+- `__construct(string $messageClass, int $maximumJsonDepth = 512)`
 - `codecId(): string`
 - `compatibilityFingerprint(): ?string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
@@ -1202,7 +1216,7 @@ JSON codec for immutable DTO messages with public constructor properties.
 Explicit bounded native-PHP codec for legacy object graphs.
 
 - Вид: `class`
-- `__construct(string $messageClass, Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraph $typeGraph): mixed`
+- `__construct(string $messageClass, Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraph $typeGraph, int $maximumNativeDepth = 0)`
 - `codecId(): string`
 - `compatibilityFingerprint(): string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
@@ -1213,7 +1227,7 @@ Explicit bounded native-PHP codec for legacy object graphs.
 JSON decoder that applies an application-ordered transition list before construction.
 
 - Вид: `class`
-- `__construct(string $messageClass, array $upcasters): mixed`
+- `__construct(string $messageClass, array $upcasters, int $maximumJsonDepth = 512)`
 - `codecId(): string`
 - `compatibilityFingerprint(): ?string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
@@ -1221,7 +1235,7 @@ JSON decoder that applies an application-ordered transition list before construc
 
 ### `Wolfcharaa\MessageBus\Context\DefaultMessageContextFactory`
 
-
+Built-in factory for the base MessageContext contract.
 
 - Вид: `class`
 - `create(Wolfcharaa\MessageBus\Context\MessageContextSeed $seed): Wolfcharaa\MessageBus\Context\MessageContext`
@@ -1242,7 +1256,7 @@ Cryptographic default identity generator.
 PSR-3 process-local failure sink retaining the original exception and trace.
 
 - Вид: `class`
-- `__construct(Psr\Log\LoggerInterface $logger): mixed`
+- `__construct(Psr\Log\LoggerInterface $logger)`
 - `report(Throwable $failure, Wolfcharaa\MessageBus\Observability\RuntimeEvent $event): void`
 
 ### `Wolfcharaa\MessageBus\Observability\PsrLogRuntimeObserver`
@@ -1250,7 +1264,7 @@ PSR-3 process-local failure sink retaining the original exception and trace.
 Optional PSR-3 adapter; psr/log is only a suggested package dependency.
 
 - Вид: `class`
-- `__construct(Psr\Log\LoggerInterface $logger): mixed`
+- `__construct(Psr\Log\LoggerInterface $logger)`
 - `observe(Wolfcharaa\MessageBus\Observability\RuntimeEvent $event): void`
 
 ### `Wolfcharaa\MessageBus\SystemClock`
@@ -1287,7 +1301,7 @@ Native Unix process adapter used by the production supervisor.
 PCNTL parent supervisor: one fresh child process per claimed attempt.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime $runtime, Wolfcharaa\MessageBus\Worker\ChildExecutionFactory $childRuntimeFactory, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', Wolfcharaa\MessageBus\Worker\WorkerProcessSystem $process = new Wolfcharaa\MessageBus\Worker\NativeWorkerProcessSystem): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime $runtime, Wolfcharaa\MessageBus\Worker\ChildExecutionFactory $childRuntimeFactory, ?Wolfcharaa\MessageBus\Worker\WorkerControlOperations $control = NULL, string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', Wolfcharaa\MessageBus\Worker\WorkerProcessSystem $process = new Wolfcharaa\MessageBus\Worker\NativeWorkerProcessSystem)`
 - `run(Wolfcharaa\MessageBus\Worker\WorkerProfile $profile, ?callable $shouldStop = NULL): void`
 
 ### `Wolfcharaa\MessageBus\Worker\ResettingChildExecutionFactory`
@@ -1295,7 +1309,7 @@ PCNTL parent supervisor: one fresh child process per claimed attempt.
 Ordered resource reset followed by fresh child runtime construction.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Worker\ChildRuntimeBuilder $builder, array $resets): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\ChildRuntimeBuilder $builder, array $resets)`
 - `createAfterFork(): Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime`
 
 ## Tooling
@@ -1305,7 +1319,7 @@ Ordered resource reset followed by fresh child runtime construction.
 Immutable compiled registry consumed by dispatch and worker runtimes.
 
 - Вид: `class`
-- `__construct(array $bindings, string $fingerprint): mixed`
+- `__construct(array $bindings, string $fingerprint)`
 - `bindings(): array`
 - `handlersFor(Wolfcharaa\MessageBus\Contract\Message $message): array`
 
@@ -1314,7 +1328,7 @@ Immutable compiled registry consumed by dispatch and worker runtimes.
 Bounded Composer classmap source filtered by explicit namespace prefixes.
 
 - Вид: `class`
-- `__construct(array $classMapFiles, array $namespacePrefixes): mixed`
+- `__construct(array $classMapFiles, array $namespacePrefixes)`
 - `classes(): iterable`
 
 ### `Wolfcharaa\MessageBus\Registry\ComposerDirectoryClassSource`
@@ -1323,7 +1337,7 @@ Discovers production classes in explicit roots or a root composer.json.
 
 - Вид: `class`
 - `__construct(array $directories, array $namespacePrefixes, array $excludedDirectories = array (
-)): mixed`
+))`
 - `classes(): iterable`
 - `discover(): Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResult`
 - `resources(): Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResources`
@@ -1345,7 +1359,7 @@ Severity of a stable compiler diagnostic.
 Explicit deterministic class source suitable for production composition.
 
 - Вид: `class`
-- `__construct(array $classes): mixed`
+- `__construct(array $classes)`
 - `classes(): iterable`
 
 ### `Wolfcharaa\MessageBus\Registry\HandlerBinding`
@@ -1354,7 +1368,7 @@ One validated method-level handler binding.
 
 - Вид: `class`
 - `__construct(string $id, string $messageClass, Wolfcharaa\MessageBus\Registry\MessageRole $role, string $handlerClass, string $method, ?string $contextClass, ?string $subscriptionId, array $middleware = array (
-), ?Wolfcharaa\MessageBus\Routing\DeliveryRoute $deliveryRoute = NULL): mixed`
+), ?Wolfcharaa\MessageBus\Routing\DeliveryRoute $deliveryRoute = NULL)`
 
 ### `Wolfcharaa\MessageBus\Registry\MessageRole`
 
@@ -1374,7 +1388,7 @@ Message role derived exclusively from the message class marker.
 Self-hashed portable compiled-registry artifact.
 
 - Вид: `class`
-- `__construct(string $registryFingerprint, array $bindings, ?string $applicationBuildId, string $contentHash): mixed`
+- `__construct(string $registryFingerprint, array $bindings, ?string $applicationBuildId, string $contentHash)`
 - `assertApplicationBuildId(string $expected): void`
 - `registry(): Wolfcharaa\MessageBus\Registry\CompiledRegistry`
 - `static fromJson(string $json): Wolfcharaa\MessageBus\Registry\RegistryArtifact`
@@ -1386,7 +1400,7 @@ Self-hashed portable compiled-registry artifact.
 Loads production artifacts and performs opt-in development refreshes.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Registry\RegistryCompiler $compiler = new Wolfcharaa\MessageBus\Registry\RegistryCompiler, Wolfcharaa\MessageBus\Registry\RegistryArtifactStore $store = new Wolfcharaa\MessageBus\Registry\RegistryArtifactStore): mixed`
+- `__construct(Wolfcharaa\MessageBus\Registry\RegistryCompiler $compiler = new Wolfcharaa\MessageBus\Registry\RegistryCompiler, Wolfcharaa\MessageBus\Registry\RegistryArtifactStore $store = new Wolfcharaa\MessageBus\Registry\RegistryArtifactStore)`
 - `load(string $artifactPath, Wolfcharaa\MessageBus\Registry\RegistryRefreshPolicy $policy = Wolfcharaa\MessageBus\Registry\RegistryRefreshPolicy::PrecompiledOnly, ?Wolfcharaa\MessageBus\Registry\RefreshableRegistryClassDiscoverySource $source = NULL, ?string $applicationBuildId = NULL): Wolfcharaa\MessageBus\Registry\CompiledRegistry`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryArtifactStore`
@@ -1402,14 +1416,14 @@ Public tooling root for atomic artifact writes and verified loads.
 One declaration discovered in a concrete source file.
 
 - Вид: `class`
-- `__construct(string $class, string $sourcePath): mixed`
+- `__construct(string $class, string $sourcePath)`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResources`
 
 Files and directories whose state determines whether an artifact is stale.
 
 - Вид: `class`
-- `__construct(string $configurationFingerprint, array $files, array $directories): mixed`
+- `__construct(string $configurationFingerprint, array $files, array $directories)`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResult`
 
@@ -1417,14 +1431,14 @@ Rich discovery outcome consumed by the registry compiler.
 
 - Вид: `class`
 - `__construct(array $candidates, array $diagnostics = array (
-), ?Throwable $primaryCause = NULL): mixed`
+), ?Throwable $primaryCause = NULL)`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryCompilationResult`
 
 Registry compilation outcome with a stable diagnostic catalog and the first
 
 - Вид: `class`
-- `__construct(?Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, array $diagnostics, ?Throwable $primaryCause = NULL): mixed`
+- `__construct(?Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, array $diagnostics, ?Throwable $primaryCause = NULL)`
 - `isValid(): bool`
 - `requireRegistry(): Wolfcharaa\MessageBus\Registry\CompiledRegistry`
 
@@ -1434,7 +1448,7 @@ Compiles method attributes and signatures into a deterministic registry.
 
 - Вид: `class`
 - `__construct(Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, array $rules = array (
-)): mixed`
+))`
 - `compile(Wolfcharaa\MessageBus\Registry\RegistryClassSource $source): Wolfcharaa\MessageBus\Registry\RegistryCompilationResult`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryDiagnostic`
@@ -1442,7 +1456,7 @@ Compiles method attributes and signatures into a deterministic registry.
 Machine-readable registry compiler diagnostic.
 
 - Вид: `class`
-- `__construct(string $code, Wolfcharaa\MessageBus\Registry\DiagnosticSeverity $severity, string $message, ?string $symbol = NULL, ?string $rule = NULL, ?string $subjectKind = NULL, ?string $expected = NULL, ?string $actual = NULL, ?string $causeClass = NULL, ?string $sourcePath = NULL): mixed`
+- `__construct(string $code, Wolfcharaa\MessageBus\Registry\DiagnosticSeverity $severity, string $message, ?string $symbol = NULL, ?string $rule = NULL, ?string $subjectKind = NULL, ?string $expected = NULL, ?string $actual = NULL, ?string $causeClass = NULL, ?string $sourcePath = NULL)`
 - `normalized(): array`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryRefreshPolicy`
@@ -1461,7 +1475,7 @@ Controls whether application bootstrap may rebuild a registry artifact.
 Validates the complete route, policy and target-scoped idempotency plan.
 
 - Вид: `class`
-- `__construct(Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL)`
 - `validate(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry): array`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration`
@@ -1469,7 +1483,7 @@ Validates the complete route, policy and target-scoped idempotency plan.
 Complete fail-closed migration map; no legacy name or binding fallback exists.
 
 - Вид: `class`
-- `__construct(array $messages, array $targets): mixed`
+- `__construct(array $messages, array $targets)`
 - `message(string $legacyName): Wolfcharaa\MessageBus\Tooling\Migration\V6MessageMigration`
 - `target(string $legacyBindingId): Wolfcharaa\MessageBus\Tooling\Migration\V6TargetMigration`
 
@@ -1478,28 +1492,28 @@ Complete fail-closed migration map; no legacy name or binding fallback exists.
 Row-specific fail-closed importer diagnostic.
 
 - Вид: `class`
-- `__construct(string $legacyQueueJobId, Throwable $previous): mixed`
+- `__construct(string $legacyQueueJobId, Throwable $previous)`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport`
 
 One bounded offline import result.
 
 - Вид: `class`
-- `__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun): mixed`
+- `__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun)`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6MessageMigration`
 
 Explicit legacy decoder for one v6 wire name.
 
 - Вид: `class`
-- `__construct(callable $decode): mixed`
+- `__construct(callable $decode)`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6QueueImporter`
 
 Offline standard-v6 importer; it never deletes or dual-writes the legacy table.
 
 - Вид: `class`
-- `__construct(PDO $pdo, Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend $backend, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities, Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration $configuration, string $schema = 'public'): mixed`
+- `__construct(PDO $pdo, Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend $backend, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities, Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration $configuration, string $schema = 'public')`
 - `import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false): Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6TargetMigration`
@@ -1507,6 +1521,6 @@ Offline standard-v6 importer; it never deletes or dual-writes the legacy table.
 Explicit legacy binding to a current target/profile/policy mapping.
 
 - Вид: `class`
-- `__construct(string $targetId, Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
+- `__construct(string $targetId, Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy)`
 - `profileValue(): string`
 
