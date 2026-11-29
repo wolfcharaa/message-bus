@@ -1424,6 +1424,55 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadCodecMismatch",
+            "kind": "class",
+            "role": "application",
+            "summary": "Stored payload selected a codec different from the registered version decoder.",
+            "final": true,
+            "readonly": false,
+            "parent": "UnexpectedValueException",
+            "interfaces": [
+                "Throwable",
+                "Stringable"
+            ],
+            "methods": [
+                "__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec): mixed"
+            ],
+            "properties": [
+                "readonly int $payloadVersion",
+                "readonly string $actualCodec",
+                "readonly string $expectedCodec",
+                "readonly string $messageName"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
+            "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadObjectGraphMismatch",
+            "kind": "class",
+            "role": "application",
+            "summary": "Stored payload object graph differs from the graph accepted by its decoder.",
+            "final": true,
+            "readonly": false,
+            "parent": "UnexpectedValueException",
+            "interfaces": [
+                "Throwable",
+                "Stringable"
+            ],
+            "methods": [
+                "__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint): mixed"
+            ],
+            "properties": [
+                "readonly ?string $actualFingerprint",
+                "readonly ?string $expectedFingerprint",
+                "readonly int $payloadVersion",
+                "readonly string $codec",
+                "readonly string $messageName"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\Exception\\PublicationFailed",
             "kind": "class",
             "role": "application",

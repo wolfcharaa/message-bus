@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Composer\ClassMapGenerator\ClassMapGenerator;
+
 $root = dirname(__DIR__);
 require $root . '/vendor/autoload.php';
 
-$classMap = require $root . '/vendor/composer/autoload_classmap.php';
+$classMap = ClassMapGenerator::createMap($root . '/src');
 $symbols = [];
 $errors = [];
 

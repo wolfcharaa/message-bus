@@ -15,6 +15,8 @@
   claim, and documented the required beta.5 native-row drain or migration.
 - Corrected the `FailureClassifiers` public summary to match its documented
   retryable fallback behavior.
+- Made public-API generation scan the current source tree so newly declared
+  symbols cannot be omitted by a stale Composer class map.
 
 ## 7.0.0-beta.5 — 2026-11-29
 

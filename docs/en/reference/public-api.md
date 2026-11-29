@@ -365,6 +365,20 @@ Stable configuration/registry diagnostic promoted to an exception.
 - `__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (
 ), ?Throwable $previous = NULL): mixed`
 
+### `Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch`
+
+Stored payload selected a codec different from the registered version decoder.
+
+- Kind: `class`
+- `__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec): mixed`
+
+### `Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch`
+
+Stored payload object graph differs from the graph accepted by its decoder.
+
+- Kind: `class`
+- `__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint): mixed`
+
 ### `Wolfcharaa\MessageBus\Exception\PublicationFailed`
 
 Raised after every Event subscription was attempted and at least one failed.
