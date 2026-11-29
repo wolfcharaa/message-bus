@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 6
+contract_revision: 7
 ---
 
 # Configuration reference
@@ -42,6 +42,9 @@ Library не читает environment variables. Host строит registry, ser
   encoded bytes или JSON/native decode depth. Нулевой maximum bytes/native depth
   сохраняет compatibility default: application не ограничивает bytes, а
   `unserialize` использует default PHP depth. Дополнительные shape/count limits
-  custom parser остаются ответственностью codec application.
+  custom parser остаются ответственностью codec application. Превышение
+  глубины встроенного JSON/native codec создаёт `PayloadDepthExceeded` до
+  конструирования message; выбирайте оба лимита по измеренным production
+  payload, не принимая неограниченный input.
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.

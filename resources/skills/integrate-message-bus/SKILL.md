@@ -141,7 +141,8 @@ custom codec or historical upcasters. A custom `MessageCodec` must declare the e
 persisted `codecId()` and either a null compatibility fingerprint or a lowercase
 SHA-256 digest. Inventory retained
 payload versions before changing a codec or removing an upcaster. Treat
-`PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, and `PayloadSizeExceeded`
+`PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, `PayloadSizeExceeded`, and
+`PayloadDepthExceeded`
 as fail-closed retained-work incompatibility; never bypass them by calling a raw decoder. Use
 `php-native` only with the generated passive schema-2 allowlist graph and an
 explicit compatibility reason. Before switching a beta.5 native deployment,

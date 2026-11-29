@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 10
+contract_revision: 11
 ---
 
 # Diagnostics reference
@@ -99,7 +99,7 @@ the original throwable.
 | Code / stage | What failed | What to inspect |
 | --- | --- | --- |
 | `MBD001` / `dispatch` | Dispatch failed before returning a result. | `failure_class`, message class/ID, correlation ID, target ID, and thrown exception. |
-| `MBD101` / `payload_decode` | A persisted payload failed codec identity, object-graph fingerprint, byte-limit, or decoding validation before target resolution. | Compare the stored message name/version/codec/fingerprint and size with the registered decoder and `PayloadLimits`; inspect `PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, or `PayloadSizeExceeded` through `RuntimeFailureSink`. The handler was not invoked. |
+| `MBD101` / `payload_decode` | A persisted payload failed codec identity, object-graph fingerprint, byte/depth limit, or decoding validation before target resolution. | Compare the stored message name/version/codec/fingerprint, size, and depth with the registered decoder and `PayloadLimits`; inspect `PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, `PayloadSizeExceeded`, or `PayloadDepthExceeded` through `RuntimeFailureSink`. A depth error retains the parser cause. The handler was not invoked. |
 | `MBD102` / `target_resolution` | A persisted target is absent or incompatible with the compiled registry. | Target ID, registry/build fingerprint, deployment compatibility, `failure_class`. |
 | `MBD103` / `context_creation` | The handler context factory failed. | Handler/context registration, delivery/attempt IDs, `failure_class`. |
 | `MBD104` / `handler_resolution` | The DI container could not resolve the compiled handler or one of its policy/local middleware services. | Target and requested class plus the original container exception; the library does not replace it with a generic resolution error. |

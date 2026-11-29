@@ -1,6 +1,6 @@
 ---
 doc_id: guides.codecs-and-upcasters
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Codecs and upcasters
@@ -17,10 +17,14 @@ fingerprint before passing bytes to that decoder.
   additional graph is persisted, or a lowercase SHA-256 digest otherwise.
 
 - A mismatch throws `PayloadCodecMismatch` or
-  `PayloadObjectGraphMismatch` before decoder code runs. A worker records this
-  as terminal incompatible `MBD101`; the handler is not invoked. The exception
-  identifies message name, stored version, codec and expected/actual
-  fingerprint without including payload bytes.
+  `PayloadObjectGraphMismatch` before decoder code runs. A configured byte
+  boundary throws `PayloadSizeExceeded`; built-in JSON/PHP-native depth
+  boundaries throw `PayloadDepthExceeded`. A worker records every one as
+  terminal incompatible `MBD101`; the handler is not invoked. These exceptions
+  identify the persisted message name, version, codec and violated boundary
+  without including payload bytes. A depth failure keeps the original
+  `JsonException` or native parser `ErrorException` in its previous-exception
+  chain; native parser warnings do not escape into the host error handler.
 
 - Register a distinct decoder for every retained name/version. For example,
   [`examples/codec-upcast/run.php`](../../../examples/codec-upcast/run.php)

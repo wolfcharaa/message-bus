@@ -1,6 +1,6 @@
 ---
 doc_id: guides.codecs-and-upcasters
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Codecs и upcasters
@@ -17,10 +17,14 @@ compatibility fingerprint до передачи bytes в decoder.
   если дополнительный graph не сохраняется, либо lowercase SHA-256 digest.
 
 - Несовпадение выбрасывает `PayloadCodecMismatch` либо
-  `PayloadObjectGraphMismatch` до вызова decoder. Worker сохраняет такую ошибку
-  как terminal incompatible `MBD101`, handler не вызывается. Exception называет
-  message name, сохранённую version, codec и expected/actual fingerprint, но не
-  включает payload bytes.
+  `PayloadObjectGraphMismatch` до вызова decoder. Настроенный byte boundary
+  выбрасывает `PayloadSizeExceeded`, а граница глубины встроенного JSON или
+  PHP-native codec — `PayloadDepthExceeded`. Worker сохраняет каждую из них как
+  terminal incompatible `MBD101`, handler не вызывается. Exceptions называют
+  сохранённые message name, version, codec и нарушенную границу, но не включают
+  payload bytes. Depth failure сохраняет исходный `JsonException` либо native
+  parser `ErrorException` в цепочке previous; native parser warnings не выходят
+  в error handler приложения.
 
 - Для каждой retained name/version регистрируйте отдельный decoder. Например,
   [`examples/codec-upcast/run.php`](../../../examples/codec-upcast/run.php)

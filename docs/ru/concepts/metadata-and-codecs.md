@@ -1,6 +1,6 @@
 ---
 doc_id: concepts.metadata-and-codecs
-contract_revision: 4
+contract_revision: 5
 ---
 
 # Metadata и codecs
@@ -35,7 +35,9 @@ Message metadata отделена от payload: library владеет identity/
   decoder; parser-specific count/depth внутри custom codec остаётся обязанностью
   application. Нулевые byte/native limits сохраняют compatibility: application
   не ограничивает bytes, а `unserialize` использует default PHP depth. Поэтому
-  production limit выбирайте из наблюдаемого распределения payload.
+  production limit выбирайте из наблюдаемого распределения payload. Нарушение
+  depth во встроенном codec представлено типом `PayloadDepthExceeded` с
+  message/version/codec/limit и сохраняет low-level parser error как причину.
 
 Полный registration и negative verification custom codec приведены в
 [руководстве codecs](../guides/codecs-and-upcasters.md).

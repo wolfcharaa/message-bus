@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 10
+contract_revision: 11
 ---
 
 # Справочник диагностик
@@ -99,7 +99,7 @@ artifact. `DeliveryRoutes::fromRegistry()`, `RuntimeConfigurationRule` и
 | Код / stage | Что сломалось | Что проверить |
 | --- | --- | --- |
 | `MBD001` / `dispatch` | Dispatch завершился ошибкой до возврата результата. | `failure_class`, класс/ID сообщения, correlation ID, target ID и thrown exception. |
-| `MBD101` / `payload_decode` | Persisted payload не прошёл проверку codec identity, object-graph fingerprint, лимита bytes либо декодирование до target resolution. | Сравните сохранённые message name/version/codec/fingerprint и размер с зарегистрированным decoder и `PayloadLimits`; исходный `PayloadCodecMismatch`, `PayloadObjectGraphMismatch` или `PayloadSizeExceeded` доступен через `RuntimeFailureSink`. Handler не вызывался. |
+| `MBD101` / `payload_decode` | Persisted payload не прошёл проверку codec identity, object-graph fingerprint, лимита bytes/depth либо декодирование до target resolution. | Сравните сохранённые message name/version/codec/fingerprint, размер и depth с зарегистрированным decoder и `PayloadLimits`; исходный `PayloadCodecMismatch`, `PayloadObjectGraphMismatch`, `PayloadSizeExceeded` либо `PayloadDepthExceeded` доступен через `RuntimeFailureSink`. Depth error сохраняет parser cause. Handler не вызывался. |
 | `MBD102` / `target_resolution` | Persisted target отсутствует в compiled registry или несовместим. | Target ID, registry/build fingerprint, deployment compatibility, `failure_class`. |
 | `MBD103` / `context_creation` | Factory контекста handler завершилась ошибкой. | Регистрацию handler/context, delivery/attempt IDs, `failure_class`. |
 | `MBD104` / `handler_resolution` | DI container не смог получить compiled handler либо один из policy/local middleware services. | Target, requested class и исходное container exception; библиотека не заменяет его общей resolution error. |

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Wolfcharaa\MessageBus\Tests;
 
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
 use Wolfcharaa\MessageBus\Adapter\Symfony\Console;
@@ -19,6 +20,11 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
+use Wolfcharaa\MessageBus\Idempotency\AtomicIdempotencyBoundary;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolver;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolvers;
+use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
+use Wolfcharaa\MessageBus\Idempotency\TargetIdempotencyResolver;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
@@ -436,6 +442,83 @@ final class ConsoleTest extends TestCase
             $diagnostics = $this->arrayAt($runtimeConfiguration, 'diagnostics');
             self::assertSame('fail', $runtimeConfiguration['status'] ?? null);
             self::assertSame(['MBC005'], array_column($diagnostics, 'code'));
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorRejectsAnIdempotentRouteWithoutItsExactResolver(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorCommand::class,
+                ConsoleDoctorCommandHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-1'), $path);
+            $idempotency = new IdempotencyRuntime(
+                new IdempotencyIdentityResolvers([]),
+                self::createStub(AtomicIdempotencyBoundary::class),
+            );
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default, idempotent: true)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                expectedApplicationBuildId: 'release-1',
+                idempotency: $idempotency,
+            )->find('doctor'));
+
+            self::assertSame(2, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
+            $diagnostics = $this->arrayAt($runtimeConfiguration, 'diagnostics');
+            $firstDiagnostic = $this->arrayAt($diagnostics, 0);
+            self::assertSame('fail', $runtimeConfiguration['status'] ?? null);
+            self::assertSame(['MBC008'], array_column($diagnostics, 'code'));
+            self::assertSame(ConsoleDoctorCommand::class, $firstDiagnostic['symbol'] ?? null);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testRegisterDoctorAcceptsACompleteIdempotentRuntimePlan(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorCommand::class,
+                ConsoleDoctorCommandHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-1'), $path);
+            $idempotency = new IdempotencyRuntime(
+                new IdempotencyIdentityResolvers([new TargetIdempotencyResolver(
+                    ConsoleDoctorCommand::class,
+                    self::createStub(IdempotencyIdentityResolver::class),
+                )]),
+                self::createStub(AtomicIdempotencyBoundary::class),
+            );
+            $application = new Application('host-console', '1.0.0');
+            Console::registerDoctor(
+                $application,
+                $path,
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default, idempotent: true)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                expectedApplicationBuildId: 'release-1',
+                idempotency: $idempotency,
+            );
+            $tester = new CommandTester($application->find('doctor'));
+
+            self::assertSame(0, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $runtimeConfiguration = $this->arrayAt($payload, 'runtime_configuration');
+            self::assertSame('pass', $payload['status'] ?? null);
+            self::assertTrue($payload['ready'] ?? false);
+            self::assertSame('pass', $runtimeConfiguration['status'] ?? null);
+            self::assertSame([], $runtimeConfiguration['diagnostics'] ?? null);
         } finally {
             @unlink($path);
         }

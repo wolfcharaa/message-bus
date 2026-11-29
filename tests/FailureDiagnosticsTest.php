@@ -46,6 +46,7 @@ use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadDepthExceeded;
 use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
 use Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
@@ -176,6 +177,36 @@ final class FailureDiagnosticsTest extends TestCase
         self::assertSame(1, $previous->maximumBytes);
         self::assertSame(17, $previous->actualBytes);
         self::assertStringContainsString('decoder was not invoked', $previous->getMessage());
+    }
+
+    public function testMbd101PersistsTypedDepthLimitAndItsParserCause(): void
+    {
+        $codec = new JsonMessageCodec(DiagnosticCommand::class, 2);
+        $fixture = $this->workerFixture(
+            codecs: new MessageCodecs(
+                [DiagnosticCommand::class => $codec],
+                ['diagnostic.command' => [1 => $codec]],
+            ),
+            payload: new EncodedPayload(
+                'diagnostic.command',
+                1,
+                'json',
+                '{"value":{"nested":{"leaf":1}}}',
+            ),
+        );
+
+        self::assertSame(WorkerIteration::Failed, $fixture->worker->execute($fixture->claim));
+        $this->assertSettledFailure(
+            $fixture,
+            FailureStage::PayloadDecode,
+            IncompatibleDeliveryFailure::class,
+            PayloadDepthExceeded::class,
+        );
+        self::assertSame(FailureCategory::Incompatible, $fixture->backend->settledCategory);
+        $previous = $fixture->failures->records[0]['failure']->getPrevious();
+        self::assertInstanceOf(PayloadDepthExceeded::class, $previous);
+        self::assertSame(2, $previous->maximumDepth);
+        self::assertInstanceOf(\JsonException::class, $previous->getPrevious()?->getPrevious());
     }
 
     public function testMbd102TargetResolutionFailureNamesPersistedTargetMismatch(): void

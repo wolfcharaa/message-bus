@@ -348,6 +348,34 @@ final class PayloadSizeExceeded extends \LengthException
 }
 
 /**
+ * Persisted payload exceeded the application-configured decoder depth boundary.
+ *
+ * The decoder rejected the bytes before message construction. The original
+ * parser failure remains available through the exception chain.
+ *
+ * @api application
+ */
+final class PayloadDepthExceeded extends \OverflowException
+{
+    public function __construct(
+        public readonly string $messageName,
+        public readonly int $payloadVersion,
+        public readonly string $codec,
+        public readonly int $maximumDepth,
+        ?\Throwable $previous = null,
+    ) {
+        parent::__construct(\sprintf(
+            'Payload decode depth limit exceeded for message "%s" v%d with codec "%s": '
+                . 'maximum nesting depth %d; decoder rejected the payload before message construction.',
+            $this->messageName,
+            $this->payloadVersion,
+            $this->codec,
+            $this->maximumDepth,
+        ), 0, $previous);
+    }
+}
+
+/**
  * Raised when cleanup fails while another throwable is already primary.
  *
  * @api application

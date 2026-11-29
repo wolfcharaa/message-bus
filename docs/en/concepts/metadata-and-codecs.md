@@ -1,6 +1,6 @@
 ---
 doc_id: concepts.metadata-and-codecs
-contract_revision: 4
+contract_revision: 5
 ---
 
 # Metadata and codecs
@@ -35,7 +35,9 @@ Message metadata is separate from payload: the library owns identity, causality,
   custom decoder; parser-specific count/depth inside that codec remains
   application-owned. Zero byte/native limits preserve compatibility: no
   application byte limit and PHP's default `unserialize` depth. Choose a
-  production limit from observed payload distribution.
+  production limit from observed payload distribution. Built-in depth failures
+  are reported as `PayloadDepthExceeded` with message/version/codec/limit and
+  retain the low-level parser error as their cause.
 
 The [codec guide](../guides/codecs-and-upcasters.md) contains complete custom
 registration and negative verification.

@@ -379,6 +379,13 @@ Stored payload selected a codec different from the registered version decoder.
 - Вид: `class`
 - `__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec)`
 
+### `Wolfcharaa\MessageBus\Exception\PayloadDepthExceeded`
+
+Persisted payload exceeded the application-configured decoder depth boundary.
+
+- Вид: `class`
+- `__construct(string $messageName, int $payloadVersion, string $codec, int $maximumDepth, ?Throwable $previous = NULL)`
+
 ### `Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch`
 
 Stored payload object graph differs from the graph accepted by its decoder.

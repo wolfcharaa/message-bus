@@ -34,6 +34,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadDepthExceeded;
 use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
 use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
 use Wolfcharaa\MessageBus\HandlerServices;
@@ -272,6 +273,27 @@ final class IntegrationCompositionTest extends TestCase
             self::assertSame(0, $codec->decodeCalls);
             self::assertStringContainsString('decoder was not invoked', $failure->getMessage());
         }
+
+        try {
+            $codecs->decode(new EncodedPayload('composition.custom', 1, 'other-codec', '{}'));
+            self::fail('Codec mismatch did not take precedence over the byte limit.');
+        } catch (PayloadCodecMismatch $failure) {
+            self::assertSame('custom', $failure->expectedCodec);
+            self::assertSame('other-codec', $failure->actualCodec);
+            self::assertSame(0, $codec->decodeCalls);
+        }
+
+        $boundaryCodec = new CompositionCustomCodec();
+        $boundaryCodecs = new MessageCodecs(
+            [CompositionCustomCommand::class => $boundaryCodec],
+            ['composition.custom' => [1 => $boundaryCodec]],
+            new PayloadLimits(maximumBytes: 2),
+        );
+        self::assertInstanceOf(
+            CompositionCustomCommand::class,
+            $boundaryCodecs->decode(new EncodedPayload('composition.custom', 1, 'custom', '{}')),
+        );
+        self::assertSame(1, $boundaryCodec->decodeCalls);
     }
 
     public function testPayloadAndBuiltInCodecDepthLimitsAreValidatedExactly(): void
@@ -320,6 +342,179 @@ final class IntegrationCompositionTest extends TestCase
                 self::assertSame($message, $failure->getMessage(), $case);
             }
         }
+    }
+
+    public function testJsonDepthLimitNamesPersistedIdentityAndPreservesParserCause(): void
+    {
+        $codecs = MessageCodecs::fromRegistry(
+            $this->registry(),
+            limits: new PayloadLimits(maximumJsonDepth: 2),
+        );
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                'composition.json',
+                2,
+                'json',
+                '{"value":{"nested":{"leaf":1}}}',
+            ));
+            self::fail('An over-depth JSON payload was decoded.');
+        } catch (PayloadDepthExceeded $failure) {
+            self::assertSame('composition.json', $failure->messageName);
+            self::assertSame(2, $failure->payloadVersion);
+            self::assertSame('json', $failure->codec);
+            self::assertSame(2, $failure->maximumDepth);
+            self::assertSame(
+                'Payload decode depth limit exceeded for message "composition.json" v2 with codec "json": '
+                    . 'maximum nesting depth 2; decoder rejected the payload before message construction.',
+                $failure->getMessage(),
+            );
+            self::assertInstanceOf(\JsonException::class, $failure->getPrevious()?->getPrevious());
+        }
+    }
+
+    public function testUpcastingJsonDepthLimitFailsBeforeAnUpcasterRuns(): void
+    {
+        $upcaster = new class implements MessageUpcaster {
+            public int $calls = 0;
+
+            public function upcast(array $payload): array
+            {
+                ++$this->calls;
+
+                return $payload;
+            }
+        };
+        $historical = new UpcastingJsonMessageCodec(CompositionJsonCommand::class, [$upcaster], 2);
+        $codecs = new MessageCodecs([], ['composition.json' => [1 => $historical]]);
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                'composition.json',
+                1,
+                'json',
+                '{"legacy_value":{"nested":{"leaf":1}}}',
+            ));
+            self::fail('An over-depth historical JSON payload reached its upcaster.');
+        } catch (PayloadDepthExceeded $failure) {
+            self::assertSame(2, $failure->maximumDepth);
+            self::assertSame(0, $upcaster->calls);
+            self::assertInstanceOf(\JsonException::class, $failure->getPrevious()?->getPrevious());
+        }
+    }
+
+    public function testMalformedCurrentJsonPreservesTheParserFailure(): void
+    {
+        $codecs = MessageCodecs::fromRegistry($this->registry());
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                'composition.json',
+                2,
+                'json',
+                '{"value":',
+            ));
+            self::fail('Malformed current JSON was decoded.');
+        } catch (\JsonException $failure) {
+            self::assertSame(JSON_ERROR_SYNTAX, $failure->getCode());
+            self::assertSame('Syntax error', $failure->getMessage());
+        }
+    }
+
+    public function testMalformedHistoricalJsonFailsBeforeAnUpcasterRuns(): void
+    {
+        $upcaster = new class implements MessageUpcaster {
+            public int $calls = 0;
+
+            public function upcast(array $payload): array
+            {
+                ++$this->calls;
+
+                return $payload;
+            }
+        };
+        $historical = new UpcastingJsonMessageCodec(CompositionJsonCommand::class, [$upcaster]);
+        $codecs = new MessageCodecs([], ['composition.json' => [1 => $historical]]);
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                'composition.json',
+                1,
+                'json',
+                '{"legacy_value":',
+            ));
+            self::fail('Malformed historical JSON reached its upcaster.');
+        } catch (\JsonException $failure) {
+            self::assertSame(JSON_ERROR_SYNTAX, $failure->getCode());
+            self::assertSame('Syntax error', $failure->getMessage());
+            self::assertSame(0, $upcaster->calls);
+        }
+    }
+
+    public function testNativeDepthLimitIsTypedAndDoesNotEmitPhpWarnings(): void
+    {
+        $codecs = MessageCodecs::fromRegistry(
+            $this->registry(),
+            limits: new PayloadLimits(maximumNativeDepth: 1),
+        );
+        $encoded = $codecs->encode(new CompositionNativeCommand(new CompositionNativeValue('native')));
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        });
+
+        try {
+            $codecs->decode($encoded);
+            self::fail('An over-depth PHP-native payload was decoded.');
+        } catch (PayloadDepthExceeded $failure) {
+            self::assertSame('composition.native', $failure->messageName);
+            self::assertSame(1, $failure->payloadVersion);
+            self::assertSame('php-native', $failure->codec);
+            self::assertSame(1, $failure->maximumDepth);
+            self::assertInstanceOf(\ErrorException::class, $failure->getPrevious()?->getPrevious());
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame([], $warnings);
+    }
+
+    public function testMalformedNativePayloadPreservesParserFailureWithoutEmittingWarnings(): void
+    {
+        $graph = (new PhpNativeTypeGraphCompiler())->compile(CompositionNativeCommand::class);
+        $codec = new PhpNativeMessageCodec(CompositionNativeCommand::class, $graph);
+        $codecs = new MessageCodecs(
+            [CompositionNativeCommand::class => $codec],
+            ['composition.native' => [1 => $codec]],
+        );
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        });
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                'composition.native',
+                1,
+                'php-native',
+                'not-a-serialized-payload',
+                $graph->fingerprint,
+            ));
+            self::fail('A malformed PHP-native payload was decoded.');
+        } catch (\UnexpectedValueException $failure) {
+            self::assertSame(
+                'Native payload for ' . CompositionNativeCommand::class
+                    . ' could not be decoded into the declared message type; inspect previous parser failure.',
+                $failure->getMessage(),
+            );
+            self::assertInstanceOf(\ErrorException::class, $failure->getPrevious());
+        } finally {
+            restore_error_handler();
+        }
+        self::assertSame([], $warnings);
     }
 
     public function testManualHistoricalAndCustomCodecsDeclareTheirPersistedIdentity(): void

@@ -9,8 +9,9 @@
   the exact profile, policy, and idempotency catalogs before producers or
   workers start.
 - Added application-owned `PayloadLimits` for encoded byte size and JSON/native
-  decode depth, with typed `PayloadSizeExceeded` failures raised before durable
-  acceptance or decoder invocation.
+  decode depth, with typed `PayloadSizeExceeded` and `PayloadDepthExceeded`
+  failures raised before durable acceptance or message construction. Depth
+  failures retain the parser cause without leaking native parser warnings.
 - Added deterministic supervisor lifecycle coverage for graceful reap,
   cancellation, TERM-to-KILL escalation, and unreaped children; a supervisor
   now reports `failed` and throws instead of declaring an unreaped child cleanly

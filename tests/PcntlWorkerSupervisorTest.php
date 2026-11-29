@@ -379,6 +379,60 @@ final class PcntlWorkerSupervisorTest extends TestCase
         self::assertNotNull($lastStatus->stoppedAt);
     }
 
+    public function testSupervisorReapsMultipleChildrenAcrossTermAndKillPhases(): void
+    {
+        $process = new LifecycleProcessSystem(reapAfterSignalByPid: [
+            4_321 => SIGTERM,
+            4_322 => SIGKILL,
+        ]);
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses);
+
+        $supervisor->run(
+            $this->lifecycleProfile(parallelism: 2),
+            static fn(): bool => $process->forks >= 2,
+        );
+
+        self::assertSame([
+            [4_321, SIGTERM],
+            [4_322, SIGTERM],
+            [4_322, SIGKILL],
+        ], $process->signals);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('stopped', $lastStatus->state);
+        self::assertSame(0, $lastStatus->activeAttempts);
+    }
+
+    public function testSupervisorNamesEveryUnreapedChildProcess(): void
+    {
+        $process = new LifecycleProcessSystem();
+        $statuses = [];
+        $supervisor = $this->lifecycleSupervisor($process, $statuses);
+
+        try {
+            $supervisor->run(
+                $this->lifecycleProfile(parallelism: 2),
+                static fn(): bool => $process->forks >= 2,
+            );
+            self::fail('Multiple unreaped children were reported as a clean supervisor stop.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame(
+                'MessageBus worker supervisor could not reap child process IDs after SIGKILL: 4321, 4322.',
+                $failure->getMessage(),
+            );
+        }
+
+        self::assertSame([
+            [4_321, SIGTERM],
+            [4_322, SIGTERM],
+            [4_321, SIGKILL],
+            [4_322, SIGKILL],
+        ], $process->signals);
+        $lastStatus = $this->lastStatus($statuses);
+        self::assertSame('failed', $lastStatus->state);
+        self::assertSame(2, $lastStatus->activeAttempts);
+    }
+
     /** @param list<WorkerStatus> $statuses */
     private function lifecycleSupervisor(
         LifecycleProcessSystem $process,
@@ -411,10 +465,11 @@ final class PcntlWorkerSupervisorTest extends TestCase
         );
     }
 
-    private function lifecycleProfile(): WorkerProfile
+    private function lifecycleProfile(int $parallelism = 1): WorkerProfile
     {
         return new WorkerProfile(
             TestWorkerProfile::Default,
+            parallelism: $parallelism,
             pollMicroseconds: 100_000,
             heartbeatMicroseconds: 10_000_000,
             shutdownGraceSeconds: 1,
@@ -576,9 +631,11 @@ final class LifecycleProcessSystem implements WorkerProcessSystem
 
     private float $time = 1.0;
 
+    /** @param array<int, int> $reapAfterSignalByPid */
     public function __construct(
         private readonly bool $gracefulReap = false,
         private readonly ?int $reapAfterSignal = null,
+        private readonly array $reapAfterSignalByPid = [],
     ) {}
 
     public function available(): bool
@@ -592,7 +649,7 @@ final class LifecycleProcessSystem implements WorkerProcessSystem
     {
         ++$this->forks;
 
-        return 4_321;
+        return 4_320 + $this->forks;
     }
 
     public function currentPid(): int
@@ -606,8 +663,9 @@ final class LifecycleProcessSystem implements WorkerProcessSystem
             return true;
         }
 
-        return $this->reapAfterSignal !== null
-            && \in_array([$pid, $this->reapAfterSignal], $this->signals, true);
+        $signal = $this->reapAfterSignalByPid[$pid] ?? $this->reapAfterSignal;
+
+        return $signal !== null && \in_array([$pid, $signal], $this->signals, true);
     }
 
     public function signal(int $pid, int $signal): void

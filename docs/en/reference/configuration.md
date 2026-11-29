@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 6
+contract_revision: 7
 ---
 
 # Configuration reference
@@ -42,6 +42,8 @@ The library reads no environment variables. The host explicitly composes registr
   byte size or tighter JSON/native decode depth. Zero maximum bytes and native
   depth retain the compatibility default: no application byte limit and PHP's
   default `unserialize` depth. Custom codecs own additional parser shape/count
-  limits.
+  limits. Exceeding a built-in JSON/native depth produces
+  `PayloadDepthExceeded` before message construction; set both limits from
+  measured production payloads rather than accepting unbounded input.
 
 Exact signatures are listed in the [public API](../reference/public-api.md); if they conflict, the source manifest is normative.

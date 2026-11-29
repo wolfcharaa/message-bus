@@ -1468,6 +1468,30 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadDepthExceeded",
+            "kind": "class",
+            "role": "application",
+            "summary": "Persisted payload exceeded the application-configured decoder depth boundary.",
+            "final": true,
+            "readonly": false,
+            "parent": "OverflowException",
+            "interfaces": [
+                "Throwable",
+                "Stringable"
+            ],
+            "methods": [
+                "__construct(string $messageName, int $payloadVersion, string $codec, int $maximumDepth, ?Throwable $previous = NULL)"
+            ],
+            "properties": [
+                "readonly int $maximumDepth",
+                "readonly int $payloadVersion",
+                "readonly string $codec",
+                "readonly string $messageName"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadObjectGraphMismatch",
             "kind": "class",
             "role": "application",

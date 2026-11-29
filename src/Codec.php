@@ -8,8 +8,10 @@ use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
 use Wolfcharaa\MessageBus\Contract\Message;
 use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadDepthExceeded;
 use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
 use Wolfcharaa\MessageBus\Exception\PayloadSizeExceeded;
+use Wolfcharaa\MessageBus\Internal\Codec\CodecDepthExceeded;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 
@@ -186,7 +188,20 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
     /** @return array<string, mixed> */
     private function jsonObject(string $payload): array
     {
-        $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
+        try {
+            $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $failure) {
+            if ($failure->getCode() === JSON_ERROR_DEPTH) {
+                throw new CodecDepthExceeded(
+                    'json',
+                    $this->messageClass,
+                    $this->maximumJsonDepth,
+                    $failure,
+                );
+            }
+
+            throw $failure;
+        }
         if (!$decoded instanceof \stdClass) {
             throw new \UnexpectedValueException('JSON message payload must decode to an object.');
         }
@@ -392,7 +407,17 @@ final readonly class MessageCodecs
 
         $this->assertBytes('decode', $payload);
 
-        return $codec->decode($payload->bytes);
+        try {
+            return $codec->decode($payload->bytes);
+        } catch (CodecDepthExceeded $failure) {
+            throw new PayloadDepthExceeded(
+                $payload->messageName,
+                $payload->version,
+                $payload->codec,
+                $failure->maximumDepth,
+                $failure,
+            );
+        }
     }
 
     private function assertBytes(string $operation, EncodedPayload $payload): void
@@ -451,7 +476,20 @@ final readonly class JsonMessageCodec implements MessageCodec
 
     public function decode(string $payload): Message
     {
-        $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
+        try {
+            $decoded = json_decode($payload, false, $this->maximumJsonDepth, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $failure) {
+            if ($failure->getCode() === JSON_ERROR_DEPTH) {
+                throw new CodecDepthExceeded(
+                    'json',
+                    $this->messageClass,
+                    $this->maximumJsonDepth,
+                    $failure,
+                );
+            }
+
+            throw $failure;
+        }
         if (!$decoded instanceof \stdClass) {
             throw new \UnexpectedValueException('JSON message payload must decode to an object.');
         }
@@ -512,9 +550,39 @@ final readonly class PhpNativeMessageCodec implements MessageCodec
         if ($this->maximumNativeDepth > 0) {
             $options['max_depth'] = $this->maximumNativeDepth;
         }
-        $message = unserialize($payload, $options);
+        $warnings = [];
+        set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+            $warnings[] = [$severity, $message];
+
+            return true;
+        });
+
+        try {
+            $message = unserialize($payload, $options);
+        } finally {
+            restore_error_handler();
+        }
+        foreach ($warnings as [$severity, $warning]) {
+            if ($this->maximumNativeDepth > 0 && str_contains($warning, 'Maximum depth of')) {
+                throw new CodecDepthExceeded(
+                    'php-native',
+                    $this->messageClass,
+                    $this->maximumNativeDepth,
+                    new \ErrorException($warning, 0, $severity),
+                );
+            }
+        }
         if (!$message instanceof $this->messageClass) {
-            throw new \UnexpectedValueException('Native payload did not produce the declared message type.');
+            $previous = $warnings === []
+                ? null
+                : new \ErrorException($warnings[0][1], 0, $warnings[0][0]);
+
+            throw new \UnexpectedValueException(
+                'Native payload for ' . $this->messageClass
+                    . ' could not be decoded into the declared message type; inspect previous parser failure.',
+                0,
+                $previous,
+            );
         }
 
         return $message;
