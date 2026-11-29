@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.0-beta.4 — 2026-11-29
 
 - Added method-level `#[Delivery(profile, policy)]` with application-owned
   string-backed `WorkerProfileId` and `DeliveryPolicyId` enums, compiled exact
@@ -32,6 +32,9 @@
 - Added exact-message negative-path contracts for middleware resolution,
   registry artifacts, bus composition, codecs, in-memory replay, public value
   objects, PostgreSQL transaction boundaries, schema drift, and the v6 importer.
+- Raised executable error-path coverage to 94.9%, including malformed delivery
+  metadata, typed policy lookup, worker identity, and heartbeat/lease safety
+  failures with exact messages and preserved settlement diagnostics.
 - Continued to rethrow application and DI-container failures unchanged while
   retaining original causes in the documented aggregate and migration errors.
 
