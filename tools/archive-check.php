@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 $root = dirname(__DIR__);
+require $root . '/vendor/autoload.php';
+$version = \Wolfcharaa\MessageBus\Internal\LibraryVersion::CURRENT;
+$archiveName = 'message-bus-' . $version;
 $composerPhp = is_file('/usr/bin/php8.4') ? '/usr/bin/php8.4' : PHP_BINARY;
 $temporary = sys_get_temp_dir() . '/message-bus-archive-' . bin2hex(random_bytes(6));
 if (!mkdir($temporary, 0775, true)) {
@@ -15,10 +18,10 @@ try {
         '/usr/bin/composer',
         'archive',
         '--format=zip',
-        '--file=message-bus-7.0.0-beta.4',
+        '--file=' . $archiveName,
         '--dir=' . $temporary,
     ], $root);
-    $archive = $temporary . '/message-bus-7.0.0-beta.4.zip';
+    $archive = $temporary . '/' . $archiveName . '.zip';
     if (!is_file($archive)) {
         throw new RuntimeException('Composer did not create the expected ZIP.');
     }
@@ -111,7 +114,7 @@ try {
     if (!is_array($package)) {
         throw new RuntimeException('Package composer.json did not decode to an object.');
     }
-    $package['version'] = '7.0.0-beta.4';
+    $package['version'] = $version;
     $package['dist'] = ['type' => 'zip', 'url' => 'file://' . $archive];
     $clock = json_decode((string) file_get_contents($root . '/vendor/psr/clock/composer.json'), true, 512, JSON_THROW_ON_ERROR);
     if (!is_array($clock)) {

@@ -110,7 +110,11 @@ transactions and durable business history in the host application.
 For a host that already owns one Symfony Console `Application`, register only
 the needed command groups through `Console::registerRegistry()`,
 `registerSchema()`, `registerDelivery()`, `registerIdempotency()`, and
-`registerWorker()`. Do not create a second application or import internal
+`registerWorker()`. Register `Console::registerDoctor()` with the deployed
+artifact path, the exact policy/profile catalogs, and optional schema/worker
+adapters. Run `doctor --format=json` before starting producers/workers and fail
+the release when it reports an artifact, schema, build-ID, or registry
+fingerprint mismatch. Do not create a second application or import internal
 command classes.
 
 ## Preserve role and wire contracts

@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 7.0.0-beta.5 — 2026-11-29
+
+- Added a read-only `doctor` preflight command with package version, registry
+  artifact identity, message/handler role counts, registered delivery catalogs,
+  schema state, optional adapter availability, and live worker build/fingerprint
+  compatibility.
+- Centralized the package release identity used by Symfony Console, PostgreSQL
+  migration provenance, archive construction, and CI; tag builds now reject a
+  version mismatch before publication.
+- Corrected `MBR021` to require `composer/class-map-generator` in the registry
+  compilation environment without incorrectly prescribing `--dev` for builds
+  which compile after `composer install --no-dev`.
+- Clarified that multi-class files are scanned for precise diagnostics but are
+  rejected when they violate strict production PSR-4 layout.
+- Made an absent registry artifact a controlled CLI failure without an
+  additional PHP filesystem warning.
 - Covered every executable error throw in the portable runtime suite, including
   missing Command recipients, DI failure preservation after lease loss,
   registry-lock refusal, unavailable process extensions, and fork-settlement

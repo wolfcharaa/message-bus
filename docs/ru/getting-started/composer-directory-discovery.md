@@ -1,6 +1,6 @@
 ---
 doc_id: getting-started.composer-directory-discovery
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Автопоиск handlers через Composer
@@ -12,8 +12,9 @@ contract_revision: 1
 
 ## Установка
 
-Dependency нужна при сборке реестра и в dev-окружении, но не нужна production
-runtime, который загружает готовый artifact:
+Dependency нужна именно в окружении, которое компилирует реестр. Для
+multi-stage сборки, где artifact создаётся до production `--no-dev`, её удобно
+оставить dev dependency:
 
 ```bash
 composer require --dev composer/class-map-generator:^1.8
@@ -22,6 +23,13 @@ composer require --dev composer/class-map-generator:^1.8
 Если production image собирается через `composer install --no-dev`, сначала
 скомпилируйте artifact на build-стадии с dev dependencies, затем перенесите
 artifact в runtime image.
+
+Если реестр компилируется уже после `composer install --no-dev`, package должен
+быть обычной build/runtime dependency этого окружения:
+
+```bash
+composer require composer/class-map-generator:^1.8
+```
 
 ## Вариант 1: production mappings из composer.json
 
@@ -119,7 +127,9 @@ production scan. Каталог artifact должен существовать �
 - отсутствующий/невалидный composer.json и mappings;
 - ошибки scanner/parser с сохранением исходного throwable;
 - пустой scan как warning;
-- все message и handler declarations, включая несколько классов в одном файле.
+- все message и handler declarations. Scanner видит несколько классов в одном
+  файле для точной диагностики, но strict PSR-4 отклоняет лишние declarations
+  через `MBR026`; это не поддерживаемая production-структура.
 
 Коды `MBR021`–`MBR028`, поля и исправления приведены в
 [справочнике диагностик](../reference/diagnostics.md). Запускаемый минимальный

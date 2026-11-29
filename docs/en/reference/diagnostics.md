@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 8
+contract_revision: 9
 ---
 
 # Diagnostics reference
@@ -57,7 +57,7 @@ A private static handler, for example, produces:
 | `MBR018` | A handler parameter is optional or variadic; `actual` identifies the parameter and violation. | Make every parameter required and non-variadic. |
 | `MBR019` | The first parameter implements `Message` but is not instantiable, such as an interface or abstract class; `actual` is that type. | Handle a concrete message class. |
 | `MBR020` | Constructing `#[MessageName]` threw; `symbol` is the durable class and `cause_class` preserves the exception type. | Match `[a-z][a-z0-9._:-]{2,127}`. |
-| `MBR021` | `composer/class-map-generator` is absent or does not match `^1.8`; `symbol` is the package name. | Run `composer require --dev composer/class-map-generator:^1.8` during build/development and compile before `--no-dev`. |
+| `MBR021` | `composer/class-map-generator` is absent or does not match `^1.8`; `symbol` is the package name. | Install `composer/class-map-generator:^1.8` in the registry compilation environment. Use `--dev` only when a build stage creates the artifact before production `--no-dev`; install it as a normal dependency when compilation happens afterwards. |
 | `MBR022` | The explicitly supplied root `composer.json` is missing, unreadable, or invalid JSON; `source_path` identifies it and `cause_class` preserves the decode/read failure. | Correct the path, permissions, or JSON. The library intentionally does not search for another composer.json through cwd. |
 | `MBR023` | Production `autoload.psr-4`/`autoload.classmap` is absent, malformed, or references a missing root; `symbol` identifies the mapping. | Correct root `autoload` and make the path exist. `autoload-dev` and `files` do not replace a production mapping. |
 | `MBR024` | Directory traversal or the PHP declaration parser threw; `symbol` lists scan roots, while `cause_class` and `previous` preserve the original type. | Check PHP file permissions/readability and inspect `getPrevious()`. |

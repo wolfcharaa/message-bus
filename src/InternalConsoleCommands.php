@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Wolfcharaa\MessageBus\Internal\Console;
 
+use Composer\ClassMapGenerator\ClassMapGenerator;
+use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -17,6 +19,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryStatus;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
+use Wolfcharaa\MessageBus\Internal\LibraryVersion;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Registry\RegistryClassSource;
@@ -27,6 +30,7 @@ use Wolfcharaa\MessageBus\Worker\WorkerControlOperations;
 use Wolfcharaa\MessageBus\Worker\WorkerControlOutcome;
 use Wolfcharaa\MessageBus\Worker\WorkerControlScope;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 use Wolfcharaa\MessageBus\Worker\WorkerStatus;
 use Wolfcharaa\MessageBus\Worker\WorkerStatusFilter;
 
@@ -281,6 +285,205 @@ final class RegistryCompileCommand extends JsonCommand
 
             return 2;
         }
+    }
+}
+
+/** @internal */
+final class DoctorCommand extends JsonCommand
+{
+    public function __construct(
+        private readonly string $artifactPath,
+        private readonly DeliveryPolicies $policies,
+        private readonly WorkerProfiles $profiles,
+        private readonly ?PostgresSchemaManager $schema = null,
+        private readonly ?WorkerControlOperations $control = null,
+        private readonly int $workerStaleAfterSeconds = 30,
+        private readonly RegistryArtifactStore $store = new RegistryArtifactStore(),
+    ) {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->setName('doctor')->setDescription('Run read-only MessageBus deployment preflight checks.');
+        $this->configureFormat();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $failed = false;
+        $warning = false;
+        $artifact = null;
+        $registrySection = [];
+
+        try {
+            $artifact = $this->store->load($this->artifactPath);
+            $registry = $artifact->registry();
+            $messagesByRole = array_fill_keys(['query', 'request', 'command', 'event'], 0);
+            $handlersByRole = $messagesByRole;
+            foreach ($registry->bindings() as $bindings) {
+                $role = $bindings[0]->role->value ?? null;
+                if ($role === null) {
+                    continue;
+                }
+                ++$messagesByRole[$role];
+                $handlersByRole[$role] += \count($bindings);
+            }
+            $registrySection = [
+                'status' => 'pass',
+                'artifact_path' => $this->artifactPath,
+                'fingerprint' => $artifact->registryFingerprint,
+                'content_hash' => $artifact->contentHash,
+                'build_id' => $artifact->applicationBuildId,
+                'messages' => \count($registry->bindings()),
+                'handlers' => array_sum($handlersByRole),
+                'messages_by_role' => $messagesByRole,
+                'handlers_by_role' => $handlersByRole,
+            ];
+        } catch (\Throwable $failure) {
+            $failed = true;
+            $registrySection = [
+                'status' => 'fail',
+                'artifact_path' => $this->artifactPath,
+                ...$this->failurePayload(
+                    $failure,
+                    'doctor.registry',
+                    'registry_artifact',
+                    $this->artifactPath,
+                ),
+            ];
+        }
+
+        $schemaSection = ['status' => 'not_configured'];
+        if ($this->schema instanceof PostgresSchemaManager) {
+            try {
+                $this->schema->validate();
+                $this->schema->validateCatalog();
+                $schemaSection = [
+                    'status' => 'pass',
+                    'installation_fingerprint' => $this->schema->installationFingerprint(),
+                ];
+            } catch (\Throwable $failure) {
+                $failed = true;
+                $schemaSection = [
+                    'status' => 'fail',
+                    ...$this->failurePayload($failure, 'doctor.schema', 'schema', 'message_bus'),
+                ];
+            }
+        }
+
+        $workersSection = ['status' => 'not_configured'];
+        if ($this->control instanceof WorkerControlOperations) {
+            try {
+                $statuses = $this->control->statuses(new WorkerStatusFilter(
+                    staleAfterSeconds: $this->workerStaleAfterSeconds,
+                ));
+                $mismatches = [];
+                $instances = [];
+                $stale = 0;
+                foreach ($statuses as $status) {
+                    $issues = [];
+                    if ($artifact instanceof RegistryArtifact) {
+                        if ($artifact->applicationBuildId !== null
+                            && !hash_equals($artifact->applicationBuildId, $status->buildId)) {
+                            $issues[] = [
+                                'field' => 'build_id',
+                                'expected' => $artifact->applicationBuildId,
+                                'actual' => $status->buildId,
+                            ];
+                        }
+                        if (!hash_equals($artifact->registryFingerprint, $status->registryHash)) {
+                            $issues[] = [
+                                'field' => 'registry_fingerprint',
+                                'expected' => $artifact->registryFingerprint,
+                                'actual' => $status->registryHash,
+                            ];
+                        }
+                    }
+                    if ($issues !== []) {
+                        $mismatches[] = [
+                            'worker_id' => $status->workerId,
+                            'profile' => $status->profile,
+                            'issues' => $issues,
+                        ];
+                    }
+                    if ($status->stale) {
+                        ++$stale;
+                    }
+                    $instances[] = [
+                        'worker_id' => $status->workerId,
+                        'profile' => $status->profile,
+                        'state' => $status->state,
+                        'build_id' => $status->buildId,
+                        'registry_fingerprint' => $status->registryHash,
+                        'stale' => $status->stale,
+                    ];
+                }
+
+                $workerStatus = 'pass';
+                if ($mismatches !== []) {
+                    $workerStatus = 'fail';
+                    $failed = true;
+                } elseif ($statuses === [] || $stale > 0
+                    || ($artifact instanceof RegistryArtifact && $artifact->applicationBuildId === null)) {
+                    $workerStatus = 'warn';
+                    $warning = true;
+                }
+                $workersSection = [
+                    'status' => $workerStatus,
+                    'expected_build_id' => $artifact?->applicationBuildId,
+                    'expected_registry_fingerprint' => $artifact?->registryFingerprint,
+                    'count' => \count($statuses),
+                    'stale' => $stale,
+                    'mismatches' => $mismatches,
+                    'instances' => $instances,
+                ];
+            } catch (\Throwable $failure) {
+                $failed = true;
+                $workersSection = [
+                    'status' => 'fail',
+                    ...$this->failurePayload($failure, 'doctor.workers', 'worker_control', 'application'),
+                ];
+            }
+        }
+
+        $status = $failed ? 'fail' : ($warning ? 'warn' : 'pass');
+        $this->result($input, $output, [
+            'status' => $status,
+            'ready' => !$failed,
+            'library' => ['version' => LibraryVersion::CURRENT],
+            'registry' => $registrySection,
+            'delivery' => [
+                'profiles' => $this->profiles->references(),
+                'policies' => $this->policies->references(),
+            ],
+            'schema_state' => $schemaSection,
+            'optional_adapters' => [
+                'pdo_pgsql' => [
+                    'available' => \extension_loaded('pdo_pgsql'),
+                    'purpose' => 'PostgreSQL durable runtime and schema checks',
+                ],
+                'pcntl' => [
+                    'available' => \function_exists('pcntl_fork'),
+                    'purpose' => 'production worker process supervision',
+                ],
+                'posix' => [
+                    'available' => \function_exists('posix_getpid'),
+                    'purpose' => 'worker process signalling',
+                ],
+                'composer_class_map_generator' => [
+                    'available' => class_exists(ClassMapGenerator::class),
+                    'purpose' => 'registry compilation and development refresh',
+                ],
+                'symfony_console' => [
+                    'available' => class_exists(Application::class),
+                    'purpose' => 'operator commands',
+                ],
+            ],
+            'workers' => $workersSection,
+        ]);
+
+        return $failed ? 2 : Command::SUCCESS;
     }
 }
 

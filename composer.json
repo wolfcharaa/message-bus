@@ -44,6 +44,7 @@
         "examples:check": "@php tools/examples-check.php",
         "source:scan": "@php tools/source-scan.php",
         "skill:check": "@php tools/skill-check.php",
+        "version:check": "@php tools/version-check.php",
         "archive:check": "@php tools/archive-check.php"
     },
     "authors": [

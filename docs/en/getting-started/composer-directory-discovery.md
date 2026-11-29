@@ -1,6 +1,6 @@
 ---
 doc_id: getting-started.composer-directory-discovery
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Composer-based handler discovery
@@ -12,8 +12,9 @@ exact source path for every class.
 
 ## Installation
 
-The dependency is needed while building the registry and in development, but
-not by a production runtime which loads a precompiled artifact:
+The dependency is required in the environment which compiles the registry. In
+a multi-stage build that creates the artifact before the production `--no-dev`
+installation, keep it as a development dependency:
 
 ```bash
 composer require --dev composer/class-map-generator:^1.8
@@ -22,6 +23,13 @@ composer require --dev composer/class-map-generator:^1.8
 If the runtime image uses `composer install --no-dev`, compile the artifact in a
 build stage with development dependencies first, then copy it into the runtime
 image.
+
+If registry compilation happens after `composer install --no-dev`, install the
+package as a normal build/runtime dependency in that environment:
+
+```bash
+composer require composer/class-map-generator:^1.8
+```
 
 ## Option 1: production mappings from composer.json
 
@@ -120,7 +128,9 @@ build/development refresh; a production loader only needs the deployed file.
 - missing or invalid composer.json and mappings;
 - scanner/parser failures with the original throwable preserved;
 - an empty scan as a warning;
-- every message and handler declaration, including multiple classes per file.
+- every message and handler declaration. The scanner sees multiple classes in
+  one file so it can report them precisely, but strict PSR-4 rejects extra
+  declarations with `MBR026`; this is not a supported production layout.
 
 See the [diagnostics reference](../reference/diagnostics.md) for `MBR021`–`MBR028`
 and their corrections. The minimal executable example is

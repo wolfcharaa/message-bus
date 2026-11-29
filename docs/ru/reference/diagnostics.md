@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 8
+contract_revision: 9
 ---
 
 # Справочник диагностик
@@ -57,7 +57,7 @@ contract_revision: 8
 | `MBR018` | Параметр handler является optional или variadic; `actual` называет параметр и нарушение. | Сделайте все параметры обязательными и не variadic. |
 | `MBR019` | Первый параметр реализует `Message`, но тип нельзя инстанцировать, например interface/abstract class; `actual` содержит тип. | Обрабатывайте конкретный класс сообщения. |
 | `MBR020` | Конструктор `#[MessageName]` выбросил исключение; `symbol` содержит durable-класс, `cause_class` — тип. | Соблюдайте `[a-z][a-z0-9._:-]{2,127}`. |
-| `MBR021` | `composer/class-map-generator` отсутствует либо его версия не соответствует `^1.8`; `symbol` содержит имя package. | Выполните `composer require --dev composer/class-map-generator:^1.8` на build/dev-стадии и повторите компиляцию до `--no-dev`. |
+| `MBR021` | `composer/class-map-generator` отсутствует либо его версия не соответствует `^1.8`; `symbol` содержит имя package. | Установите `composer/class-map-generator:^1.8` в окружение компиляции registry. Используйте `--dev` только для build-стадии, создающей artifact до production `--no-dev`; при компиляции после `--no-dev` установите package как обычную dependency. |
 | `MBR022` | Явно переданный root `composer.json` отсутствует, не читается или содержит невалидный JSON; `source_path` указывает этот файл, `cause_class` сохраняет decode/read failure. | Исправьте путь, permissions или JSON; библиотека намеренно не ищет другой composer.json через cwd. |
 | `MBR023` | Production `autoload.psr-4`/`autoload.classmap` отсутствует, имеет неверную форму либо ссылается на отсутствующий root; `symbol` называет mapping. | Исправьте root `autoload` и существование пути. `autoload-dev` и `files` не заменяют production mapping. |
 | `MBR024` | Обход каталога либо PHP declaration parser выбросил исключение; `symbol` перечисляет scan roots, `cause_class` и `previous` сохраняют исходный тип. | Проверьте permissions/читаемость PHP files и исходное исключение через `getPrevious()`. |

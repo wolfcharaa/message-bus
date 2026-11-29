@@ -6,11 +6,13 @@ namespace Wolfcharaa\MessageBus\Tests;
 
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Console\Tester\CommandTester;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresAtomicIdempotencyBoundary;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresIdempotencyMaintenance;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresWorkerControl;
+use Wolfcharaa\MessageBus\Adapter\Symfony\Console;
 use Wolfcharaa\MessageBus\Codec\EncodedPayload;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Context\MessageContext;
@@ -34,12 +36,15 @@ use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Identity\MessageId;
 use Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator;
+use Wolfcharaa\MessageBus\Internal\LibraryVersion;
 use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Middleware\NextHandler;
 use Wolfcharaa\MessageBus\Observability\FailureDiagnostic;
 use Wolfcharaa\MessageBus\Observability\FailureStage;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
+use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
+use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportFailed;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport;
@@ -48,6 +53,7 @@ use Wolfcharaa\MessageBus\Worker\WorkerControlOutcome;
 use Wolfcharaa\MessageBus\Worker\WorkerControlReceipt;
 use Wolfcharaa\MessageBus\Worker\WorkerControlScope;
 use Wolfcharaa\MessageBus\Worker\WorkerDesiredState;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 use Wolfcharaa\MessageBus\Worker\WorkerPruneReport;
 use Wolfcharaa\MessageBus\Worker\WorkerStatus;
 use Wolfcharaa\MessageBus\Worker\WorkerStatusFilter;
@@ -531,6 +537,69 @@ final class PostgresBackendIntegrationTest extends TestCase
             . 'Unexpected: none. Changed: message_bus__deliveries.',
             $failure->getMessage(),
         );
+    }
+
+    public function testSchemaMigrationsRecordTheCanonicalLibraryVersion(): void
+    {
+        (new PostgresSchemaManager($this->pdo))->migrate();
+        $query = $this->pdo->query(
+            'SELECT DISTINCT library_version FROM message_bus__schema_migrations ORDER BY library_version',
+        );
+        self::assertInstanceOf(\PDOStatement::class, $query);
+
+        self::assertSame([LibraryVersion::CURRENT], $query->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    public function testDoctorReportsTheValidatedPostgresSchemaState(): void
+    {
+        $schema = new PostgresSchemaManager($this->pdo);
+        $schema->migrate();
+        $path = sys_get_temp_dir() . '/message-bus-doctor-integration-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = new CompiledRegistry([], str_repeat('a', 64));
+            (new RegistryArtifactStore())->write(
+                RegistryArtifact::fromRegistry($registry, 'integration-build'),
+                $path,
+            );
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([]),
+                schema: $schema,
+            )->find('doctor'));
+
+            self::assertSame(0, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $schemaState = $payload['schema_state'] ?? null;
+            self::assertIsArray($schemaState);
+            self::assertSame('pass', $schemaState['status'] ?? null);
+            self::assertSame(
+                $schema->installationFingerprint(),
+                $schemaState['installation_fingerprint'] ?? null,
+            );
+
+            $this->pdo->exec('DROP INDEX message_bus__deliveries_claim_idx');
+            $failedTester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([]),
+                schema: $schema,
+            )->find('doctor'));
+            self::assertSame(2, $failedTester->execute(['--format' => 'json']));
+            $failedPayload = json_decode(trim($failedTester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($failedPayload);
+            $failedSchemaState = $failedPayload['schema_state'] ?? null;
+            self::assertIsArray($failedSchemaState);
+            $schemaError = $failedSchemaState['error'] ?? null;
+            self::assertIsArray($schemaError);
+            self::assertSame('fail', $failedSchemaState['status'] ?? null);
+            self::assertSame('MBCLI004', $schemaError['code'] ?? null);
+            self::assertSame('doctor.schema', $schemaError['stage'] ?? null);
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function testV6ImporterWrapsMalformedRowWithoutLosingItsIdentityOrCause(): void

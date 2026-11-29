@@ -1,6 +1,6 @@
 ---
 doc_id: reference.capability-map
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Capability map
@@ -29,5 +29,9 @@ contract_revision: 5
 - Диагностика → [руководство по разбору](../guides/troubleshooting-diagnostics.md)
   задаёт порядок действий, а [справочник](diagnostics.md) — точное значение и
   исправление каждого `MBR`, `MBC`, `MBD` и `MBCLI`.
+
+- Preflight выпуска → read-only [doctor](../operations/doctor.md) сверяет
+  package/artifact/build identity, topology, schema и live workers; host явно
+  передаёт application-owned policies, profiles и optional adapters.
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.

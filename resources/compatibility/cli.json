@@ -6,6 +6,7 @@
         "codes": ["MBCLI001", "MBCLI002", "MBCLI003", "MBCLI004"]
     },
     "commands": {
+        "doctor": {"success": [0], "failure": [2], "read_only": true},
         "delivery:cancel": {"success": [0], "failure": [2]},
         "delivery:prune": {"success": [0], "failure": [2], "dry_run_default": true},
         "delivery:recover": {"success": [0], "failure": [2]},

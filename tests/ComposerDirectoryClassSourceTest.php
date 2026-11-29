@@ -122,7 +122,14 @@ final class ComposerDirectoryClassSourceTest extends TestCase
         self::assertSame('dependency', $diagnostic['subject_kind'] ?? null);
         $message = $diagnostic['message'] ?? null;
         self::assertIsString($message);
-        self::assertStringContainsString('composer require --dev', $message);
+        self::assertStringContainsString(
+            'install composer/class-map-generator:^1.8 in the environment that compiles the registry',
+            $message,
+        );
+        self::assertStringContainsString(
+            'Use --dev only when a build stage compiles the artifact before the production --no-dev installation',
+            $message,
+        );
     }
 
     public function testMBR022PreservesComposerJsonDecodeFailureAndSourcePath(): void
@@ -310,6 +317,24 @@ final class ComposerDirectoryClassSourceTest extends TestCase
         self::assertSame($namespace . '\Expected', $diagnostic->symbol);
         self::assertSame($actual, $diagnostic->sourcePath);
         self::assertStringContainsString('/src/Expected.php', (string) $diagnostic->expected);
+    }
+
+    public function testMultipleDeclarationsAreScannedButTheExtraClassIsRejectedByStrictPsr4(): void
+    {
+        $namespace = $this->namespace();
+        $actual = $this->write(
+            'src/First.php',
+            '<?php namespace ' . $namespace . '; final class First {} final class Second {}',
+        );
+        $composer = $this->composer(['psr-4' => [$namespace . '\\' => 'src/']]);
+        $diagnostic = $this->diagnostic(
+            ComposerDirectoryClassSource::fromComposerJson($composer)->discover()->diagnostics,
+            'MBR026',
+        );
+
+        self::assertSame($namespace . '\Second', $diagnostic->symbol);
+        self::assertSame($actual, $diagnostic->sourcePath);
+        self::assertStringContainsString('src/Second.php', (string) $diagnostic->expected);
     }
 
     public function testMBR027ReportsCaseCollidingPathPrefixes(): void

@@ -33,6 +33,7 @@ jobs:
           extensions: json, pcntl, posix
           tools: composer:v2
       - run: composer update --no-interaction --no-progress --prefer-dist ${{ matrix.update_flags }}
+      - run: composer version:check
       - run: composer test
       - run: composer test:process
       - run: composer analyse
@@ -73,6 +74,7 @@ jobs:
           extensions: json, pdo_pgsql, pcntl, posix
           tools: composer:v2
       - run: composer update --no-interaction --no-progress --prefer-dist
+      - run: composer version:check
       - run: composer test:integration
         env:
           MESSAGE_BUS_TEST_PGSQL_DSN: pgsql:host=127.0.0.1;port=5432;dbname=message_bus_test
@@ -105,6 +107,7 @@ jobs:
           extensions: json, pdo_pgsql, zip
           tools: composer:v2
       - run: composer update --no-interaction --no-progress --prefer-dist
+      - run: composer version:check
       - run: composer archive:check
         env:
           MESSAGE_BUS_TEST_PGSQL_DSN: pgsql:host=127.0.0.1;port=5432;dbname=message_bus_archive

@@ -81,8 +81,9 @@ interface RefreshableRegistryClassDiscoverySource extends RegistryClassDiscovery
 /**
  * Discovers production classes in explicit roots or a root composer.json.
  *
- * The optional `composer/class-map-generator` parser is deliberately a dev
- * dependency. Production can load a precompiled registry artifact without it.
+ * The optional `composer/class-map-generator` parser is required only in the
+ * environment which compiles the registry. A runtime which loads a precompiled
+ * artifact can omit it.
  *
  * @api tooling
  */
@@ -302,7 +303,7 @@ final class ComposerDirectoryClassSource implements RefreshableRegistryClassDisc
 
         return RegistryDiagnosticFactory::error(
             'MBR021',
-            'The optional class discovery dependency is missing or unsupported; install it with "composer require --dev composer/class-map-generator:^1.8" before compiling the registry.',
+            'The optional class discovery dependency is missing or unsupported; install composer/class-map-generator:^1.8 in the environment that compiles the registry. Use --dev only when a build stage compiles the artifact before the production --no-dev installation.',
             'composer/class-map-generator',
             'installed version matching ^1.8 with ClassMapGenerator::scanPaths()',
             $available ? 'installed version is ' . ($version ?? 'unknown and incompatible') : 'package is not installed',

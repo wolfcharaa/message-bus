@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Wolfcharaa\MessageBus\Adapter\Postgres;
 
+use Wolfcharaa\MessageBus\Internal\LibraryVersion;
 use Wolfcharaa\MessageBus\Internal\Runtime\FailurePreservingCleanup;
 
 /**
@@ -177,8 +178,6 @@ final readonly class SchemaManifest
  */
 final readonly class PostgresSchemaManager
 {
-    private const string LIBRARY_VERSION = '7.0.0-beta.3';
-
     public function __construct(
         private \PDO $pdo,
         private string $schema = 'public',
@@ -233,7 +232,7 @@ final readonly class PostgresSchemaManager
                         'migration_id' => $migration->migrationId,
                         'checksum' => $migration->checksum,
                         'fingerprint' => $this->installationFingerprint(),
-                        'library_version' => self::LIBRARY_VERSION,
+                        'library_version' => LibraryVersion::CURRENT,
                     ]);
                 }
                 $this->pdo->commit();

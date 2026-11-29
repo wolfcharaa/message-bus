@@ -1,6 +1,6 @@
 ---
 doc_id: reference.capability-map
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Capability map
@@ -29,5 +29,9 @@ This map connects a consumer task to its public boundary and owner.
 - Diagnostics → the [troubleshooting guide](../guides/troubleshooting-diagnostics.md)
   owns the response sequence, while the [reference](diagnostics.md) defines the
   exact meaning and correction for every `MBR`, `MBC`, `MBD`, and `MBCLI`.
+
+- Release preflight → the read-only [doctor](../operations/doctor.md) compares
+  package/artifact/build identity, topology, schema, and live workers; the host
+  explicitly supplies application-owned policies, profiles, and optional adapters.
 
 Exact signatures are listed in the [public API](../reference/public-api.md); if they conflict, the source manifest is normative.

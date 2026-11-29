@@ -425,7 +425,7 @@ final readonly class RegistryArtifactStore
 
     public function load(string $path, ?string $expectedApplicationBuildId = null): RegistryArtifact
     {
-        $json = file_get_contents($path);
+        $json = @file_get_contents($path);
         if (!\is_string($json)) {
             throw new \RuntimeException('Unable to read compiled registry artifact: ' . $path);
         }

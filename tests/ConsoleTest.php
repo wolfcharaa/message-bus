@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Tester\CommandTester;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
 use Wolfcharaa\MessageBus\Adapter\Symfony\Console;
+use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Contract\Query;
 use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
@@ -15,11 +16,29 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
+use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
+use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Registry\RegistryClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
+use Wolfcharaa\MessageBus\Worker\WorkerControlOperations;
+use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
+use Wolfcharaa\MessageBus\Worker\WorkerStatus;
 
 final class ConsoleTest extends TestCase
 {
+    public function testStandaloneConsoleReportsTheCanonicalLibraryVersion(): void
+    {
+        self::assertSame(
+            '7.0.0-beta.5',
+            Console::registry(
+                new RegistryCompiler(),
+                new ExplicitClassSource([]),
+                sys_get_temp_dir() . '/message-bus-unused-registry.json',
+            )->getVersion(),
+        );
+    }
+
     public function testEveryPublishedCliErrorCodeHasADetailedFunctionalScenario(): void
     {
         $catalog = json_decode(
@@ -233,7 +252,221 @@ final class ConsoleTest extends TestCase
         );
         self::assertStringNotContainsString('secret retained state detail', $tester->getDisplay());
     }
+
+    public function testDoctorReportsDeploymentIdentityTopologyAndMatchingWorker(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorQuery::class,
+                ConsoleDoctorQueryHandler::class,
+            ]))->requireRegistry();
+            $artifact = RegistryArtifact::fromRegistry($registry, 'release-1');
+            (new RegistryArtifactStore())->write($artifact, $path);
+            $now = new \DateTimeImmutable('2026-11-29T12:00:00+00:00');
+            $control = self::createStub(WorkerControlOperations::class);
+            $control->method('statuses')->willReturn([new WorkerStatus(
+                'worker-1',
+                'default',
+                123,
+                'running',
+                0,
+                $now,
+                $now,
+                buildId: 'release-1',
+                registryHash: $registry->fingerprint,
+            )]);
+            $application = Console::doctor(
+                $path,
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                control: $control,
+            );
+            $tester = new CommandTester($application->find('doctor'));
+
+            self::assertSame(0, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $library = $this->arrayAt($payload, 'library');
+            $registryPayload = $this->arrayAt($payload, 'registry');
+            $messagesByRole = $this->arrayAt($registryPayload, 'messages_by_role');
+            $handlersByRole = $this->arrayAt($registryPayload, 'handlers_by_role');
+            $delivery = $this->arrayAt($payload, 'delivery');
+            $schemaState = $this->arrayAt($payload, 'schema_state');
+            $workers = $this->arrayAt($payload, 'workers');
+            $adapters = $this->arrayAt($payload, 'optional_adapters');
+            $symfonyConsole = $this->arrayAt($adapters, 'symfony_console');
+            self::assertSame(2, $payload['schema'] ?? null);
+            self::assertSame('doctor', $payload['command'] ?? null);
+            self::assertSame('pass', $payload['status'] ?? null);
+            self::assertTrue($payload['ready'] ?? false);
+            self::assertSame('7.0.0-beta.5', $library['version'] ?? null);
+            self::assertSame($registry->fingerprint, $registryPayload['fingerprint'] ?? null);
+            self::assertSame('release-1', $registryPayload['build_id'] ?? null);
+            self::assertSame(1, $registryPayload['messages'] ?? null);
+            self::assertSame(1, $registryPayload['handlers'] ?? null);
+            self::assertSame(1, $messagesByRole['query'] ?? null);
+            self::assertSame(1, $handlersByRole['query'] ?? null);
+            self::assertSame(
+                [TestWorkerProfile::class . '::Default ("default")'],
+                $delivery['profiles'] ?? null,
+            );
+            self::assertSame(
+                [TestDeliveryPolicy::class . '::Default ("default")'],
+                $delivery['policies'] ?? null,
+            );
+            self::assertSame('not_configured', $schemaState['status'] ?? null);
+            self::assertSame('pass', $workers['status'] ?? null);
+            self::assertSame([], $workers['mismatches'] ?? null);
+            self::assertTrue($symfonyConsole['available'] ?? false);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorNamesEveryWorkerBuildAndFingerprintMismatch(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorQuery::class,
+                ConsoleDoctorQueryHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry, 'release-2'), $path);
+            $now = new \DateTimeImmutable('2026-11-29T12:00:00+00:00');
+            $control = self::createStub(WorkerControlOperations::class);
+            $control->method('statuses')->willReturn([new WorkerStatus(
+                'worker-stale-build',
+                'default',
+                321,
+                'running',
+                0,
+                $now,
+                $now,
+                buildId: 'release-1',
+            )]);
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                control: $control,
+            )->find('doctor'));
+
+            self::assertSame(2, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $workers = $this->arrayAt($payload, 'workers');
+            $mismatches = $this->arrayAt($workers, 'mismatches');
+            $firstMismatch = $this->arrayAt($mismatches, 0);
+            self::assertSame('fail', $payload['status'] ?? null);
+            self::assertFalse($payload['ready'] ?? true);
+            self::assertSame('worker-stale-build', $firstMismatch['worker_id'] ?? null);
+            self::assertSame([
+                [
+                    'field' => 'build_id',
+                    'expected' => 'release-2',
+                    'actual' => 'release-1',
+                ],
+                [
+                    'field' => 'registry_fingerprint',
+                    'expected' => $registry->fingerprint,
+                    'actual' => str_repeat('0', 64),
+                ],
+            ], $firstMismatch['issues'] ?? null);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorWarnsWhenNoLiveWorkerIdentityCanBeProven(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-doctor-' . bin2hex(random_bytes(8)) . '.json';
+
+        try {
+            $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+                ConsoleDoctorQuery::class,
+                ConsoleDoctorQueryHandler::class,
+            ]))->requireRegistry();
+            (new RegistryArtifactStore())->write(RegistryArtifact::fromRegistry($registry), $path);
+            $control = self::createStub(WorkerControlOperations::class);
+            $control->method('statuses')->willReturn([]);
+            $tester = new CommandTester(Console::doctor(
+                $path,
+                new DeliveryPolicies([]),
+                new WorkerProfiles([]),
+                control: $control,
+            )->find('doctor'));
+
+            self::assertSame(0, $tester->execute(['--format' => 'json']));
+            $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+            self::assertIsArray($payload);
+            $workers = $this->arrayAt($payload, 'workers');
+            self::assertSame('warn', $payload['status'] ?? null);
+            self::assertTrue($payload['ready'] ?? false);
+            self::assertSame('warn', $workers['status'] ?? null);
+            self::assertNull($workers['expected_build_id'] ?? null);
+            self::assertSame(0, $workers['count'] ?? null);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public function testDoctorKeepsArtifactAndWorkerFailuresSafeAndLocated(): void
+    {
+        $path = sys_get_temp_dir() . '/message-bus-missing-' . bin2hex(random_bytes(8)) . '.json';
+        $control = self::createStub(WorkerControlOperations::class);
+        $control->method('statuses')->willThrowException(new \PDOException('secret worker database DSN'));
+        $tester = new CommandTester(Console::doctor(
+            $path,
+            new DeliveryPolicies([]),
+            new WorkerProfiles([]),
+            control: $control,
+        )->find('doctor'));
+
+        self::assertSame(2, $tester->execute(['--format' => 'json']));
+        $payload = json_decode(trim($tester->getDisplay()), true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($payload);
+        $registryPayload = $this->arrayAt($payload, 'registry');
+        $registryError = $this->arrayAt($registryPayload, 'error');
+        $workers = $this->arrayAt($payload, 'workers');
+        $workersError = $this->arrayAt($workers, 'error');
+        self::assertSame('MBCLI004', $registryError['code'] ?? null);
+        self::assertSame('doctor.registry', $registryError['stage'] ?? null);
+        self::assertSame(
+            ['type' => 'registry_artifact', 'id' => $path],
+            $registryError['subject'] ?? null,
+        );
+        self::assertSame('MBCLI003', $workersError['code'] ?? null);
+        self::assertSame('doctor.workers', $workersError['stage'] ?? null);
+        self::assertStringNotContainsString('secret worker database DSN', $tester->getDisplay());
+    }
+
+    /**
+     * @param array<array-key, mixed> $source
+     * @return array<array-key, mixed>
+     */
+    private function arrayAt(array $source, string|int $key): array
+    {
+        $value = $source[$key] ?? null;
+        self::assertIsArray($value);
+
+        return $value;
+    }
 }
 
 /** @implements Query<string> */
 final readonly class ConsoleOrphanQuery implements Query {}
+
+/** @implements Query<string> */
+final readonly class ConsoleDoctorQuery implements Query {}
+
+final class ConsoleDoctorQueryHandler
+{
+    #[Handler]
+    public function __invoke(ConsoleDoctorQuery $query): string
+    {
+        return 'ok';
+    }
+}

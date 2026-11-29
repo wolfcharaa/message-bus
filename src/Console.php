@@ -15,6 +15,7 @@ use Wolfcharaa\MessageBus\Internal\Console\DeliveryPruneCommand;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryRecoverCommand;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryReplayCommand;
 use Wolfcharaa\MessageBus\Internal\Console\DeliveryStatusCommand;
+use Wolfcharaa\MessageBus\Internal\Console\DoctorCommand;
 use Wolfcharaa\MessageBus\Internal\Console\IdempotencyPruneCommand;
 use Wolfcharaa\MessageBus\Internal\Console\RegistryCheckCommand;
 use Wolfcharaa\MessageBus\Internal\Console\RegistryCompileCommand;
@@ -24,27 +25,27 @@ use Wolfcharaa\MessageBus\Internal\Console\WorkerPruneCommand;
 use Wolfcharaa\MessageBus\Internal\Console\WorkerResumeCommand;
 use Wolfcharaa\MessageBus\Internal\Console\WorkerRunCommand;
 use Wolfcharaa\MessageBus\Internal\Console\WorkerStatusCommand;
+use Wolfcharaa\MessageBus\Internal\LibraryVersion;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Registry\RegistryClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
 use Wolfcharaa\MessageBus\Worker\PcntlWorkerSupervisor;
 use Wolfcharaa\MessageBus\Worker\WorkerControlOperations;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 /**
  * Optional Symfony Console composition; core does not require Symfony.
  *
- * `registry()`, `schema()`, `delivery()`, `idempotency()`, and `worker()`
- * create focused standalone applications. Their matching `register*()` methods
- * add the same commands to an existing host Application without replacing its
- * name, version, helpers, or unrelated commands.
+ * `registry()`, `doctor()`, `schema()`, `delivery()`, `idempotency()`, and
+ * `worker()` create focused standalone applications. Their matching
+ * `register*()` methods add the same commands to an existing host Application
+ * without replacing its name, version, helpers, or unrelated commands.
  *
  * @api adapter
  */
 final readonly class Console
 {
-    private const string VERSION = '7.0.0-beta.3';
-
     public static function registry(
         RegistryCompiler $compiler,
         RegistryClassSource $source,
@@ -76,6 +77,56 @@ final readonly class Console
                 $applicationBuildId,
             ),
         ]);
+    }
+
+    /**
+     * Creates a read-only preflight application for one deployed registry.
+     *
+     * Schema and live-worker checks are reported as `not_configured` unless
+     * their application-owned adapters are supplied. The command never repairs
+     * state and never scans source directories.
+     */
+    public static function doctor(
+        string $artifactPath,
+        DeliveryPolicies $policies,
+        WorkerProfiles $profiles,
+        ?PostgresSchemaManager $schema = null,
+        ?WorkerControlOperations $control = null,
+        int $workerStaleAfterSeconds = 30,
+    ): Application {
+        $application = self::application();
+        self::registerDoctor(
+            $application,
+            $artifactPath,
+            $policies,
+            $profiles,
+            $schema,
+            $control,
+            $workerStaleAfterSeconds,
+        );
+
+        return $application;
+    }
+
+    /** Registers the read-only preflight command in an existing host application. */
+    public static function registerDoctor(
+        Application $application,
+        string $artifactPath,
+        DeliveryPolicies $policies,
+        WorkerProfiles $profiles,
+        ?PostgresSchemaManager $schema = null,
+        ?WorkerControlOperations $control = null,
+        int $workerStaleAfterSeconds = 30,
+    ): void {
+        self::requireSymfony();
+        $application->addCommands([new DoctorCommand(
+            $artifactPath,
+            $policies,
+            $profiles,
+            $schema,
+            $control,
+            $workerStaleAfterSeconds,
+        )]);
     }
 
     public static function schema(PostgresSchemaManager $schema): Application
@@ -170,7 +221,7 @@ final readonly class Console
     {
         self::requireSymfony();
 
-        return new Application('message-bus', self::VERSION);
+        return new Application('message-bus', LibraryVersion::CURRENT);
     }
 
     private static function requireSymfony(): void

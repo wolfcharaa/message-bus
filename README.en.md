@@ -65,19 +65,27 @@ compiles the registry during the build and loads a self-hashed artifact; it does
 not scan handlers on every startup.
 
 For automatic production PSR-4/classmap declaration discovery, install the
-optional build/development parser:
+optional parser in the compilation environment. In a multi-stage build which
+creates the artifact before production `--no-dev`, keep it as a development
+dependency:
 
 ```bash
 composer require --dev composer/class-map-generator:^1.8
 ```
 
-It is not needed in production after the artifact is built.
+The runtime does not need it after the artifact is built. If registry
+compilation happens after `composer install --no-dev`, install the parser
+without `--dev`.
 
 In a PSR-11 framework, pass the container through
 `PsrContainerHandlerServiceResolver`; original autowiring exceptions are not
 replaced by a library error. Standard durable codecs can be built with
 `MessageCodecs::fromRegistry($registry)`, and MessageBus commands can be added
 to an existing Symfony `Application` through the `Console::register*()` methods.
+Before starting producers/workers, register the read-only
+`Console::registerDoctor()` command and verify version, artifact/build identity,
+schema, and live-worker compatibility; see the
+[doctor guide](docs/en/operations/doctor.md) for its output and exit codes.
 
 ## Contract
 
