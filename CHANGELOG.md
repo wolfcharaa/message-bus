@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- Expanded all six advanced SPI guides in RU/EN into complete choose,
+  implement/place, register, invoke, observe, and verify journeys for custom
+  contexts, durable backends, metadata, atomic idempotency, runtime observers,
+  and durable-message testing.
+- Defined bounded recovery report and scheduling semantics in both locales,
+  including `examined`/`changed`, the saturating `has_more` hint, safe lost
+  attempt transitions, host-owned cadence, and the `SKIP LOCKED` overlap
+  boundary; PostgreSQL integration coverage now locks those results down.
+- Marked the shared in-memory idempotency example as an intentionally
+  incomplete replay-only test fake and added complete RU/EN adapter journeys
+  for intent conflicts, transactional rollback/retry, retention, and the
+  packaged disposable-state conformance runner.
+- Added public `OutcomeUnknownDeliveryFailure`: handlers can now retain an
+  ambiguous external-mutation cause while the built-in worker classifier
+  settles the delivery as `outcome_unknown` without invoking the application
+  classifier or scheduling an ordinary retry.
+- Added stable PostgreSQL-`bigint` cursor pagination to the offline v6 importer
+  so dry-run and execute scans reach the tail beyond already mapped rows,
+  remain restartable and idempotent, and expose only a safe row wrapper while
+  retaining the protected original failure as `previous`.
+- Added a package-root `AGENTS.md` that routes consumer agents to the bundled
+  integration skill, locale documentation, examples, diagnostics, public API,
+  preflight, and migration guidance. The distribution check now proves that
+  this navigation is present and valid in the installed Composer archive.
+
 ## 7.0.0-beta.7 — 2026-11-29
 
 - Extended `doctor` into a fail-closed release preflight: it can verify the

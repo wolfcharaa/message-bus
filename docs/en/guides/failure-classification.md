@@ -1,6 +1,6 @@
 ---
 doc_id: guides.failure-classification
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Handler failure classification
@@ -58,6 +58,30 @@ The classifier is application-owned and must not perform I/O. If it throws,
 the attempt is retained as `classifier_error`; the original handler failure
 remains the related failure and is passed to `RuntimeFailureSink`.
 
+## An external mutation may have completed
+
+When a handler has started an external mutation and a timeout or disconnect
+makes its result unknowable, throw the public built-in wrapper instead of
+teaching every application classifier the same safety rule:
+
+```php
+use Wolfcharaa\MessageBus\Exception\OutcomeUnknownDeliveryFailure;
+
+try {
+    $gateway->post($request);
+} catch (\Throwable $cause) {
+    throw new OutcomeUnknownDeliveryFailure($cause);
+}
+```
+
+Use this wrapper only after the effect may have happened. Its fixed public
+message does not expose the remote exception text; `getPrevious()` retains the
+original cause for the process-local `RuntimeFailureSink`. The built-in worker
+classifier selects `FailureCategory::OutcomeUnknown` before the application
+classifier runs. The backend persists terminal `outcome_unknown`, so an
+ordinary retry is not scheduled even when the delivery policy has attempts
+remaining. A later operator replay is a separate, explicitly idempotent action.
+
 ## Retry safety boundaries
 
 | Situation | Category/action |
@@ -66,7 +90,7 @@ remains the related failure and is passed to `RuntimeFailureSink`.
 | Transient failure before a confirmed external effect | `Retryable` within the policy budget |
 | Incompatible persisted payload/target | Built-in `Incompatible`; the application classifier is not invoked |
 | Cancellation | Built-in `Cancelled` |
-| Timeout/disconnect after a possible external POST | Do not classify as an ordinary retry without a stable end-to-end idempotency key |
+| Timeout/disconnect after a possible external POST | Throw `OutcomeUnknownDeliveryFailure`; the application classifier is not invoked |
 | Lost lease/process | `outcome_unknown`; `retryLostAttempts` requires a proven idempotency boundary |
 
 A classifier cannot make external HTTP, email, or payment effects exactly once.
@@ -77,7 +101,7 @@ Run the example with:
 
 ```bash
 php vendor/romanfedorskij/message-bus/examples/failure-classifier/run.php
-# terminal,retryable,classifier_error
+# terminal,retryable,classifier_error,outcome_unknown
 ```
 
 Use `FailureDiagnostic`, runtime events, and the

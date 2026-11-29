@@ -1444,6 +1444,25 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Exception\\OutcomeUnknownDeliveryFailure",
+            "kind": "class",
+            "role": "application",
+            "summary": "Explicit terminal classification when an external effect may have happened.",
+            "final": true,
+            "readonly": false,
+            "parent": "RuntimeException",
+            "interfaces": [
+                "Stringable",
+                "Throwable"
+            ],
+            "methods": [
+                "__construct(?Throwable $previous = NULL)"
+            ],
+            "properties": [],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\Exception\\PayloadCodecMismatch",
             "kind": "class",
             "role": "application",
@@ -3084,15 +3103,16 @@
             "name": "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport",
             "kind": "class",
             "role": "tooling",
-            "summary": "One bounded offline import result.",
+            "summary": "One bounded offline import page.",
             "final": true,
             "readonly": true,
             "parent": null,
             "interfaces": [],
             "methods": [
-                "__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun)"
+                "__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun, ?string $nextCursor = NULL)"
             ],
             "properties": [
+                "readonly ?string $nextCursor",
                 "readonly bool $dryRun",
                 "readonly bool $hasMore",
                 "readonly int $alreadyImported",
@@ -3131,7 +3151,7 @@
             "interfaces": [],
             "methods": [
                 "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities, Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportConfiguration $configuration, string $schema = 'public')",
-                "import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport"
+                "import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false, ?string $afterLegacyQueueJobId = NULL): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport"
             ],
             "properties": [],
             "constants": [],

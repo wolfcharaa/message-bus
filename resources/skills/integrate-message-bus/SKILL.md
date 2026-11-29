@@ -8,6 +8,9 @@ description: Integrate and troubleshoot romanfedorskij/message-bus 7.x in a PHP 
 Work in the consumer repository. Follow its instructions, use the public API,
 docs and examples installed with the exact package version, and never edit
 `vendor/` or import `Wolfcharaa\MessageBus\Internal`.
+The installed package's `vendor/romanfedorskij/message-bus/AGENTS.md` is the
+version-matched navigation index for those resources; host instructions still
+take precedence.
 
 If this skill was expected but is not available, run
 `composer skills:show romanfedorskij/message-bus` from the consumer repository.
@@ -158,6 +161,10 @@ classifier exception becomes `classifier_error` and preserves the original
 failure as related evidence. Any retryable external side effect must carry a
 durable business idempotency key and execute inside the atomic boundary; a
 transport timeout alone does not prove that the remote effect did not happen.
+After a mutation may have completed but its result cannot be established,
+throw `OutcomeUnknownDeliveryFailure` with the original throwable as
+`previous`. The built-in classifier bypasses the application classifier,
+settles `outcome_unknown`, and prevents ordinary retry.
 
 Metadata is schema-bounded scalar/null data. Never persist secrets, containers,
 PDO objects or arbitrary headers. Application effects requiring retry safety
@@ -173,14 +180,18 @@ Event partial failure, cancellation/replay races and clean shutdown as relevant.
 
 For v6 migration, create a symbol/behavior mapping and use the documented
 offline sequence: quiesce producers, drain workers, prove zero running rows,
-plan/dry-run import, apply immutable v7 schema, import and backfill application
-references, then reconcile counts and behavior. Never introduce v6/v7
-dual-write.
+freeze one terminal cutoff, traverse every dry-run page by passing each
+`V6ImportReport::nextCursor` back as `afterLegacyQueueJobId`, apply immutable v7
+schema, restart the execute scan from a null cursor, persist each completed page
+cursor, import and backfill application references, then reconcile counts and
+behavior. Never introduce v6/v7 dual-write.
 
 Do not apply DDL/data migration, start or stop production workers, pause/resume,
 cancel, replay, recover or prune without explicit authority for that mutation
 and environment. Before pruning, preserve application-owned business history.
-After the first v7 acceptance, treat recovery as forward-only.
+One recovery call is one bounded batch; treat `has_more` as a saturation hint
+to schedule another pass, not as a stable total. After the first v7 acceptance,
+treat recovery as forward-only.
 
 ## Diagnose by stable code before changing the integration
 

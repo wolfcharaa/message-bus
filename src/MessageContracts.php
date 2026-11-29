@@ -260,6 +260,28 @@ final class TerminalDeliveryFailure extends \RuntimeException {}
 final class IncompatibleDeliveryFailure extends \RuntimeException {}
 
 /**
+ * Explicit terminal classification when an external effect may have happened.
+ *
+ * Throw this from a handler only after the application can no longer prove
+ * whether an external mutation completed. The worker persists
+ * `outcome_unknown`, skips ordinary retry, and retains the original failure as
+ * `previous` for the process-local runtime failure sink.
+ *
+ * @api application
+ */
+final class OutcomeUnknownDeliveryFailure extends \RuntimeException
+{
+    public function __construct(?\Throwable $previous = null)
+    {
+        parent::__construct(
+            'Delivery outcome is unknown because an external effect may have completed; ordinary retry is disabled.',
+            0,
+            $previous,
+        );
+    }
+}
+
+/**
  * Stored payload selected a codec different from the registered version decoder.
  *
  * The decoder has not received payload bytes when this exception is raised.

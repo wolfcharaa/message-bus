@@ -149,7 +149,15 @@ final readonly class RenameEmail implements MessageUpcaster
     }
 }
 
-final class MemoryIdempotencyBoundary implements AtomicIdempotencyBoundary
+/**
+ * Intentionally incomplete replay-only test fake.
+ *
+ * It demonstrates how a repeated same-key call can skip an effect, but it does
+ * not implement fingerprint conflicts, transaction rollback, retention,
+ * concurrency, or crash safety. Adapter authors must use the packaged
+ * conformance runner instead of copying this class.
+ */
+final class ReplayOnlyMemoryIdempotencyFake implements AtomicIdempotencyBoundary
 {
     /** @var array<string, true> */
     private array $completed = [];
@@ -246,7 +254,7 @@ function codecScenario(): string
 
 function idempotencyScenario(): string
 {
-    $boundary = new MemoryIdempotencyBoundary();
+    $boundary = new ReplayOnlyMemoryIdempotencyFake();
     $identity = new IdempotencyIdentity(
         'billing',
         new IdempotencyKey('invoice:42'),
@@ -262,5 +270,6 @@ function idempotencyScenario(): string
         ++$effects;
     });
 
-    return $first->outcome->value . ',' . $second->outcome->value . ',' . $effects;
+    return $first->outcome->value . ',' . $second->outcome->value . ',' . $effects
+        . ',incomplete-test-fake';
 }

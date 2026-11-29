@@ -20,6 +20,7 @@ use Wolfcharaa\MessageBus\Delivery\FailureClassifier;
 use Wolfcharaa\MessageBus\Delivery\FailureClassifiers;
 use Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
+use Wolfcharaa\MessageBus\Exception\OutcomeUnknownDeliveryFailure;
 use Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyAttempt;
@@ -45,7 +46,7 @@ use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\SystemClock;
 
 /**
- *  Built-in classification for cancellation and explicit terminal failures.
+ * Built-in classification for cancellation and explicit terminal failures.
  *
  * @api adapter
  */
@@ -56,6 +57,7 @@ final readonly class DefaultFailureClassifier implements FailureClassifier
         return match (true) {
             $failure instanceof CancellationRequested => FailureCategory::Cancelled,
             $failure instanceof IncompatibleDeliveryFailure => FailureCategory::Incompatible,
+            $failure instanceof OutcomeUnknownDeliveryFailure => FailureCategory::OutcomeUnknown,
             $failure instanceof TerminalDeliveryFailure => FailureCategory::Terminal,
             default => null,
         };

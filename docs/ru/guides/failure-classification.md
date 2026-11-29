@@ -1,6 +1,6 @@
 ---
 doc_id: guides.failure-classification
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Классификация ошибок handler
@@ -58,6 +58,31 @@ Classifier application-owned и не должен выполнять I/O. Есл
 исключение, attempt сохраняется как `classifier_error`; исходная handler ошибка
 остаётся related failure и передаётся в `RuntimeFailureSink`.
 
+## Результат внешней мутации неизвестен
+
+Если handler уже начал внешнюю мутацию, но timeout или разрыв соединения не
+позволяет установить её результат, бросайте public built-in wrapper, а не
+повторяйте одну safety-классификацию в каждом приложении:
+
+```php
+use Wolfcharaa\MessageBus\Exception\OutcomeUnknownDeliveryFailure;
+
+try {
+    $gateway->post($request);
+} catch (\Throwable $cause) {
+    throw new OutcomeUnknownDeliveryFailure($cause);
+}
+```
+
+Используйте wrapper только после того, как effect уже мог произойти. Его
+фиксированное публичное сообщение не раскрывает текст remote exception;
+`getPrevious()` сохраняет исходную причину для process-local
+`RuntimeFailureSink`. Built-in classifier worker выбирает
+`FailureCategory::OutcomeUnknown` до вызова application classifier. Backend
+сохраняет terminal `outcome_unknown`, поэтому обычный retry не планируется,
+даже если в delivery policy остались attempts. Последующий operator replay —
+отдельное явно idempotent действие.
+
 ## Границы безопасности повторов
 
 | Ситуация | Категория/действие |
@@ -66,7 +91,7 @@ Classifier application-owned и не должен выполнять I/O. Есл
 | Временная ошибка до подтверждённого внешнего эффекта | `Retryable` в пределах policy |
 | Несовместимый persisted payload/target | Встроенный `Incompatible`; application classifier не вызывается |
 | Cancellation | Встроенный `Cancelled` |
-| Timeout/disconnect после возможного внешнего POST | Не объявляйте обычным retry без стабильного end-to-end idempotency key |
+| Timeout/disconnect после возможного внешнего POST | Бросьте `OutcomeUnknownDeliveryFailure`; application classifier не вызывается |
 | Потеря lease/process | `outcome_unknown`; `retryLostAttempts` требует доказанной idempotency boundary |
 
 Classifier не делает внешний HTTP, email или платёж exactly-once. Stable key
@@ -77,7 +102,7 @@ Classifier не делает внешний HTTP, email или платёж exac
 
 ```bash
 php vendor/romanfedorskij/message-bus/examples/failure-classifier/run.php
-# terminal,retryable,classifier_error
+# terminal,retryable,classifier_error,outcome_unknown
 ```
 
 Для retained результата используйте `FailureDiagnostic`, runtime events и

@@ -43,7 +43,13 @@ foreach (['ru', 'en'] as $locale) {
                 continue;
             }
             $target = realpath(dirname($file->getPathname()) . '/' . rawurldecode($targetLink));
-            if ($target === false || !str_starts_with($target, $directory . '/')) {
+            if ($target === false) {
+                throw new RuntimeException($path . ' has broken local link ' . $link);
+            }
+            if (str_starts_with($target, $root . '/resources/')) {
+                continue;
+            }
+            if (!str_starts_with($target, $directory . '/')) {
                 throw new RuntimeException($path . ' has broken local link ' . $link);
             }
             $targetPath = substr($target, strlen($directory) + 1);
@@ -90,11 +96,29 @@ if ($inventories['ru'] !== $inventories['en']) {
     throw new RuntimeException('RU/EN document inventories, IDs, or revisions differ.');
 }
 
-foreach (['README.md', 'README.en.md', 'CHANGELOG.md'] as $document) {
+foreach (['AGENTS.md', 'README.md', 'README.en.md', 'CHANGELOG.md'] as $document) {
     if (!is_file($root . '/' . $document)) {
         throw new RuntimeException($document . ' is missing.');
     }
 }
+$agentGuide = file_get_contents($root . '/AGENTS.md');
+if (!\is_string($agentGuide)) {
+    throw new RuntimeException('AGENTS.md cannot be read.');
+}
+foreach ([
+    'resources/skills/integrate-message-bus/SKILL.md',
+    'docs/en/README.md',
+    'docs/ru/README.md',
+    'docs/en/reference/public-api.md',
+    'docs/en/reference/diagnostics.md',
+    'docs/en/operations/doctor.md',
+    'docs/en/migration/v6-to-v7.md',
+] as $agentRoute) {
+    if (!is_file($root . '/' . $agentRoute) || !str_contains($agentGuide, '(' . $agentRoute . ')')) {
+        throw new RuntimeException('AGENTS.md has a missing or broken navigation route: ' . $agentRoute);
+    }
+}
+assertLocalMarkdownLinks($root, 'AGENTS.md', $agentGuide);
 $entrypoints = [
     'README.md' => 'docs/ru/README.md',
     'README.en.md' => 'docs/en/README.md',
@@ -125,4 +149,20 @@ function headingAnchors(string $contents): array
     }
 
     return $anchors;
+}
+
+function assertLocalMarkdownLinks(string $root, string $document, string $contents): void
+{
+    preg_match_all('/\[[^]]*]\(([^)]+)\)/', $contents, $matches);
+    foreach ($matches[1] as $link) {
+        if (preg_match('~^(?:[a-z]+:|//|#)~i', $link) === 1) {
+            continue;
+        }
+        [$targetLink] = explode('#', $link, 2);
+        $target = realpath(dirname($root . '/' . $document) . '/' . rawurldecode($targetLink));
+        if ($target === false || !is_file($target)
+            || !str_starts_with($target, rtrim($root, '/') . '/')) {
+            throw new RuntimeException($document . ' has a broken local link: ' . $link);
+        }
+    }
 }

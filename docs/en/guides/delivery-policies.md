@@ -1,6 +1,6 @@
 ---
 doc_id: guides.delivery-policies
-contract_revision: 4
+contract_revision: 5
 ---
 
 # Delivery policies
@@ -60,7 +60,12 @@ available for tests and intentional dynamic overrides.
   that enum or changing its backed value is a retained-work compatibility
   change, not an ordinary tuning edit.
 
-- The library first recognizes cancellation, incompatible delivery, and an explicit terminal wrapper; at most one application `FailureClassifier` runs afterward. An unknown handler failure is retryable within the persisted budget, while a classifier failure becomes terminal `classifier_error`.
+- The library first recognizes cancellation, incompatible delivery, explicit
+  terminal failure, and `OutcomeUnknownDeliveryFailure`; at most one
+  application `FailureClassifier` runs afterward. The outcome-unknown wrapper
+  bypasses that classifier and disables ordinary retry. An unrelated unknown
+  handler failure remains retryable within the persisted budget, while a
+  classifier failure becomes terminal `classifier_error`.
 
 - `retryLostAttempts` is separate from ordinary caught-failure retry and is valid only for an idempotent target with a compile-validated resolver/boundary. `RuntimeConfigurationRule` and `PostgresRuntime::create()` validate the complete route/policy/profile/target plan.
 

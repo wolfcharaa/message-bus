@@ -98,7 +98,13 @@ final readonly class V6ImportConfiguration
 }
 
 /**
- *  One bounded offline import result.
+ * One bounded offline import page.
+ *
+ * `nextCursor` is the stable continuation position after this page: the last
+ * legacy PostgreSQL `bigint` ID examined, or the supplied cursor when the page
+ * is empty. Reuse it unchanged as `afterLegacyQueueJobId` for the next dry-run
+ * or execute call. `hasMore` only indicates that the same fixed scan currently
+ * has another page; it is not a total-count guarantee.
  *
  * @api tooling
  */
@@ -110,6 +116,7 @@ final readonly class V6ImportReport
         public int $alreadyImported,
         public bool $hasMore,
         public bool $dryRun,
+        public ?string $nextCursor = null,
     ) {}
 }
 
@@ -123,7 +130,8 @@ final class V6ImportFailed extends \RuntimeException
     public function __construct(public readonly string $legacyQueueJobId, \Throwable $previous)
     {
         parent::__construct(
-            'V6 queue row ' . $legacyQueueJobId . ' cannot be imported: ' . $previous->getMessage(),
+            'V6 queue row "' . $legacyQueueJobId
+                . '" cannot be imported; inspect getPrevious() for the protected original cause.',
             0,
             $previous,
         );
@@ -150,28 +158,56 @@ final readonly class V6QueueImporter
         QualifiedSql::validateSchema($this->schema);
     }
 
+    /**
+     * Examines one stable keyset page of the read-only legacy queue.
+     *
+     * Keep one `terminalCutoff` for the complete dry-run and execute scans.
+     * Start with a null cursor, then pass each report's non-null `nextCursor`
+     * to the next call until `hasMore` is false. Dry-run and execute use the
+     * same page boundaries; already mapped rows are counted and never prevent
+     * the cursor from reaching later rows.
+     *
+     * The optional cursor is a canonical signed PostgreSQL `bigint` string so
+     * callers do not lose precision on platforms where PHP integers are
+     * narrower than the database key.
+     *
+     * @throws \InvalidArgumentException for an invalid limit or cursor
+     * @throws \LogicException when a legacy job is still running
+     * @throws V6ImportFailed when one identified legacy row cannot be imported
+     */
     public function import(
         \DateTimeImmutable $terminalCutoff,
         int $limit = 100,
         bool $execute = false,
+        ?string $afterLegacyQueueJobId = null,
     ): V6ImportReport {
         if ($limit < 1 || $limit > 10_000) {
             throw new \InvalidArgumentException('V6 import limit must be between 1 and 10000.');
         }
+        $this->assertCursor($afterLegacyQueueJobId);
         $this->assertOffline();
-        $statement = $this->prepare(<<<'SQL'
+        $sql = <<<'SQL'
             SELECT *
             FROM message_bus__queue_jobs
-            WHERE status = 'pending' OR updated_at >= :terminal_cutoff
-            ORDER BY id
-            LIMIT :limit
-            SQL);
+            WHERE (status = 'pending' OR updated_at >= :terminal_cutoff)
+            SQL;
+        if ($afterLegacyQueueJobId !== null) {
+            $sql .= "\nAND id > :after_legacy_queue_job_id";
+        }
+        $sql .= "\nORDER BY id\nLIMIT :limit";
+        $statement = $this->prepare($sql);
         $statement->bindValue('terminal_cutoff', $terminalCutoff->format(DATE_ATOM));
+        if ($afterLegacyQueueJobId !== null) {
+            $statement->bindValue('after_legacy_queue_job_id', $afterLegacyQueueJobId);
+        }
         $statement->bindValue('limit', $limit + 1, \PDO::PARAM_INT);
         $statement->execute();
         $rows = $this->rows($statement);
         $hasMore = \count($rows) > $limit;
         $rows = \array_slice($rows, 0, $limit);
+        $nextCursor = $rows === []
+            ? $afterLegacyQueueJobId
+            : $this->string($rows[array_key_last($rows)], 'id');
         $imported = 0;
         $already = 0;
 
@@ -221,7 +257,28 @@ final readonly class V6QueueImporter
             }
         }
 
-        return new V6ImportReport(\count($rows), $imported, $already, $hasMore, !$execute);
+        return new V6ImportReport(\count($rows), $imported, $already, $hasMore, !$execute, $nextCursor);
+    }
+
+    private function assertCursor(?string $cursor): void
+    {
+        if ($cursor === null) {
+            return;
+        }
+        if (preg_match('/^(?:0|[1-9][0-9]*|-[1-9][0-9]*)$/D', $cursor) !== 1) {
+            throw new \InvalidArgumentException(
+                'V6 import cursor must be a canonical PostgreSQL bigint string or null.',
+            );
+        }
+        $negative = str_starts_with($cursor, '-');
+        $digits = $negative ? substr($cursor, 1) : $cursor;
+        $boundary = $negative ? '9223372036854775808' : '9223372036854775807';
+        if (\strlen($digits) > \strlen($boundary)
+            || (\strlen($digits) === \strlen($boundary) && strcmp($digits, $boundary) > 0)) {
+            throw new \InvalidArgumentException(
+                'V6 import cursor must be a canonical PostgreSQL bigint string or null.',
+            );
+        }
     }
 
     private function assertOffline(): void
@@ -403,9 +460,9 @@ final readonly class V6QueueImporter
         return $prefix . ':' . hash('sha256', $legacy);
     }
 
-    private function postgresBool(mixed $value): bool
+    private function postgresBool(mixed $value): string
     {
-        return \in_array($value, [true, 1, '1', 't', 'true'], true);
+        return \in_array($value, [true, 1, '1', 't', 'true'], true) ? 'true' : 'false';
     }
 
     private function prepare(string $sql): \PDOStatement

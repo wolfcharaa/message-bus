@@ -8,10 +8,10 @@ $expected = [
     'custom-context' => 'example',
     'middleware' => 'HELLO ADA',
     'codec-upcast' => 'ada@example.test',
-    'idempotency' => 'executed,replayed,1',
+    'idempotency' => 'executed,replayed,1,incomplete-test-fake',
     'observer' => 'dispatch_started,dispatch_completed',
     'composer-discovery' => '1 message, 2 declarations',
-    'failure-classifier' => 'terminal,retryable,classifier_error',
+    'failure-classifier' => 'terminal,retryable,classifier_error,outcome_unknown',
 ];
 
 foreach ($expected as $scenario => $output) {

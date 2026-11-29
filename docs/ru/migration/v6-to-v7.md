@@ -1,6 +1,6 @@
 ---
 doc_id: migration.v6-to-v7
-contract_revision: 6
+contract_revision: 7
 ---
 
 # Миграция v6 → v7
@@ -40,7 +40,10 @@ V7 — intentional breaking redesign без shims для Envelope, Flow, executi
   устраните `MBR021`–`MBR028` на build stage и используйте
   `PrecompiledOnly` в production.
 
-- Durable cutover выполняется offline: остановить producers, drain workers, доказать zero running, dry-run importer, применить v7 schema, import/backfill/verify.
+- Durable cutover выполняется offline: остановить producers, drain workers,
+  доказать zero running, зафиксировать один cutoff, пройти все страницы
+  importer в dry-run, применить v7 schema, пройти те же страницы в execute,
+  сверить map/deliveries и только затем продолжить cutover.
 
 - После первой v7 acceptance rollback только forward; legacy tables остаются read-only до отдельной application migration.
 
@@ -53,5 +56,63 @@ V7 — intentional breaking redesign без shims для Envelope, Flow, executi
   сохранить, application декодирует старой версией и republish с reconciliation
   report до переключения decoder. Terminal beta.5 rows остаются историей, но не
   replay source под beta.6+.
+
+## Offline-import очереди v6
+
+Legacy-таблица должна оставаться read-only, а producers и workers v6 —
+остановленными. Один запуск `import()` обрабатывает только ограниченную
+страницу. `nextCursor` — точная `bigint` continuation position: ID последней
+рассмотренной legacy-row либо входной cursor для пустой финальной страницы.
+Передавайте его в `afterLegacyQueueJobId`, даже когда вся страница уже была
+сопоставлена. Поэтому mapped prefix не блокирует хвост. `hasMore` — только
+подсказка, что в этом scan доступна следующая страница, а не стабильный total.
+
+Сначала полностью пройдите dry-run с одним неизменным `terminalCutoff`:
+
+```php
+$cutoff = new DateTimeImmutable('2026-11-30T00:00:00+00:00');
+$cursor = null;
+$dryRun = [];
+
+do {
+    $report = $importer->import(
+        terminalCutoff: $cutoff,
+        limit: 500,
+        execute: false,
+        afterLegacyQueueJobId: $cursor,
+    );
+    $dryRun[] = $report;
+    $cursor = $report->nextCursor;
+} while ($report->hasMore);
+```
+
+Не меняя cutoff, начните execute-scan снова с `null`, сохраняйте cursor после
+каждой успешно завершённой страницы и при рестарте продолжайте с последнего
+сохранённого значения:
+
+```php
+$cursor = null;
+$applied = [];
+
+do {
+    $report = $importer->import($cutoff, 500, true, $cursor);
+    $applied[] = $report;
+    $cursor = $report->nextCursor; // сохранить вместе с отчётом страницы
+} while ($report->hasMore);
+```
+
+Для каждой фазы суммируйте `examined`, `imported` и `alreadyImported`.
+В dry-run `imported` означает rows, которые будут импортированы; execute
+создаёт их фактически. Перед cutover докажите, что обе фазы завершились с
+`hasMore=false`, число рассмотренных eligible rows совпадает, а каждая
+импортированная legacy-row имеет ровно одну запись в
+`message_bus__legacy_delivery_map` и ровно одну соответствующую v7 delivery.
+Повторный scan должен увеличить только `alreadyImported`, не map или delivery
+count.
+
+Некорректная row вызывает `V6ImportFailed`: публичное сообщение содержит
+безопасный legacy ID, а исходная причина доступна через `getPrevious()` только
+для защищённой диагностики. Не выводите сообщение исходного decoder/exception
+в публичный CLI или JSON.
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.

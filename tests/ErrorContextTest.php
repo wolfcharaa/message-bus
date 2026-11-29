@@ -7,6 +7,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
+use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
 use Wolfcharaa\MessageBus\Codec\EncodedPayload;
@@ -23,6 +24,7 @@ use Wolfcharaa\MessageBus\DefaultMessageBus;
 use Wolfcharaa\MessageBus\Delivery\ControlActor;
 use Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\Delivery\ReplayReceipt;
@@ -36,6 +38,7 @@ use Wolfcharaa\MessageBus\Idempotency\TargetIdempotencyResolver;
 use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Identity\MessageId;
+use Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator;
 use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
@@ -45,6 +48,7 @@ use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportFailed;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6MessageMigration;
+use Wolfcharaa\MessageBus\Tooling\Migration\V6QueueImporter;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6TargetMigration;
 use Wolfcharaa\MessageBus\Worker\WorkerControlScope;
 use Wolfcharaa\MessageBus\Worker\WorkerDesiredState;
@@ -581,10 +585,34 @@ final class ErrorContextTest extends TestCase
         $failure = new V6ImportFailed('legacy-job-42', $cause);
         self::assertSame('legacy-job-42', $failure->legacyQueueJobId);
         self::assertSame(
-            'V6 queue row legacy-job-42 cannot be imported: Legacy envelope has no message object.',
+            'V6 queue row "legacy-job-42" cannot be imported; '
+            . 'inspect getPrevious() for the protected original cause.',
             $failure->getMessage(),
         );
+        self::assertStringNotContainsString($cause->getMessage(), $failure->getMessage());
         self::assertSame($cause, $failure->getPrevious());
+
+        $pdo = self::createStub(\PDO::class);
+        $importer = new V6QueueImporter(
+            $pdo,
+            new PostgresDeliveryBackend($pdo),
+            new CompiledRegistry([], 'fingerprint'),
+            new MessageCodecs([], []),
+            new DeliveryPolicies([]),
+            new RandomIdentityGenerator(),
+            $configuration,
+        );
+        foreach (['', '01', '-0', '9223372036854775808', '-9223372036854775809'] as $cursor) {
+            $invalidCursor = $this->failure(static fn(): mixed => $importer->import(
+                new \DateTimeImmutable('2000-01-01T00:00:00+00:00'),
+                afterLegacyQueueJobId: $cursor,
+            ));
+            self::assertInstanceOf(\InvalidArgumentException::class, $invalidCursor);
+            self::assertSame(
+                'V6 import cursor must be a canonical PostgreSQL bigint string or null.',
+                $invalidCursor->getMessage(),
+            );
+        }
     }
 
     /**

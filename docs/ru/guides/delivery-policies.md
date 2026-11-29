@@ -1,6 +1,6 @@
 ---
 doc_id: guides.delivery-policies
-contract_revision: 4
+contract_revision: 5
 ---
 
 # Delivery policies
@@ -60,7 +60,12 @@ $policies = new DeliveryPolicies([
   изменение backed value — compatibility change для retained work, а не
   обычный tuning.
 
-- Library сначала распознаёт cancellation, incompatible delivery и явный terminal wrapper; затем вызывается не более одного application `FailureClassifier`. Неизвестная handler-ошибка по умолчанию retryable в пределах сохранённого budget, а ошибка самого classifier становится terminal `classifier_error`.
+- Library сначала распознаёт cancellation, incompatible delivery, явную
+  terminal-ошибку и `OutcomeUnknownDeliveryFailure`; затем вызывается не более
+  одного application `FailureClassifier`. Outcome-unknown wrapper обходит этот
+  classifier и запрещает обычный retry. Остальная неизвестная handler-ошибка
+  остаётся retryable в пределах сохранённого budget, а ошибка самого
+  classifier становится terminal `classifier_error`.
 
 - `retryLostAttempts` отделён от обычного caught-failure retry и разрешён только для idempotent target с compile-validated resolver/boundary. `RuntimeConfigurationRule` и `PostgresRuntime::create()` проверяют полный route/policy/profile/target plan.
 

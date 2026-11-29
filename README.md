@@ -117,7 +117,9 @@ live workers. Release gate обязан завершаться с exit code `0` 
 - Неизвестные runtime-ошибки по умолчанию retryable. Перед внешними эффектами
   настройте прикладной
   [FailureClassifier](docs/ru/guides/failure-classification.md), retry budget и
-  атомарную идемпотентность.
+  атомарную идемпотентность. Если внешняя мутация уже могла завершиться, но её
+  результат нельзя подтвердить, бросьте `OutcomeUnknownDeliveryFailure`, чтобы
+  запретить обычный retry.
 
 Полный индекс руководств и справочников находится в
 [RU documentation](docs/ru/README.md), английская версия — в
@@ -128,7 +130,11 @@ Envelope/Flow/queue internals намеренно отсутствуют.
 ## Agent integration (opt-in)
 
 Package содержит `$integrate-message-bus`, который сначала исследует host
-application и строит минимальную configuration map. Он не активируется сам:
+application и строит минимальную configuration map. Он не активируется сам.
+Установленный package также содержит [`AGENTS.md`](AGENTS.md) с навигацией по
+version-matched документации, examples, diagnostics и public API. В host
+application его собственные инструкции имеют приоритет, а vendor-копию не
+редактируют. Для opt-in синхронизации skill выполните:
 
 ```bash
 composer require --dev llm/skills

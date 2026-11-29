@@ -119,7 +119,9 @@ output and exit codes.
 - Unknown runtime failures are retryable by default. Before external effects,
   configure an application
   [FailureClassifier](docs/en/guides/failure-classification.md), retry budget,
-  and an atomic idempotency boundary.
+  and an atomic idempotency boundary. When an external mutation may already
+  have completed but cannot be confirmed, throw
+  `OutcomeUnknownDeliveryFailure` to disable ordinary retry.
 
 The complete guide and reference index lives in the
 [English documentation](docs/en/README.md); the Russian
@@ -131,7 +133,10 @@ no compatibility shims for Envelope, Flow, or queue internals.
 
 The package ships `$integrate-message-bus`, which first inspects the host
 application and produces a minimal configuration map. It is never activated
-automatically:
+automatically. The installed package also contains [`AGENTS.md`](AGENTS.md), a
+navigation index for its version-matched documentation, examples, diagnostics,
+and public API. The host application's own instructions take precedence, and
+the vendor copy must not be edited. To opt into skill synchronization, run:
 
 ```bash
 composer require --dev llm/skills

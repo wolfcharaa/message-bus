@@ -37,7 +37,7 @@ try {
     $members = output(['unzip', '-Z1', $archive], $root);
     $paths = array_values(array_filter(preg_split('/\R/', trim($members)) ?: []));
     $allowedRoots = ['bin', 'docs', 'examples', 'resources', 'src'];
-    $allowedFiles = ['CHANGELOG.md', 'LICENSE', 'README.md', 'README.en.md', 'composer.json'];
+    $allowedFiles = ['AGENTS.md', 'CHANGELOG.md', 'LICENSE', 'README.md', 'README.en.md', 'composer.json'];
     foreach ($paths as $path) {
         $normalized = rtrim($path, '/');
         if ($normalized === '') {
@@ -49,6 +49,7 @@ try {
         }
     }
     foreach ([
+        'AGENTS.md',
         'composer.json',
         'LICENSE',
         'README.md',
@@ -84,6 +85,24 @@ try {
     $extract = $temporary . '/extract';
     mkdir($extract);
     run(['unzip', '-qq', $archive, '-d', $extract], $root);
+    $agentGuide = file_get_contents($extract . '/AGENTS.md');
+    if (!is_string($agentGuide)) {
+        throw new RuntimeException('Archive-installed AGENTS.md cannot be read.');
+    }
+    foreach ([
+        'resources/skills/integrate-message-bus/SKILL.md',
+        'docs/en/README.md',
+        'docs/ru/README.md',
+        'docs/en/reference/public-api.md',
+        'docs/en/reference/diagnostics.md',
+        'docs/en/operations/doctor.md',
+        'docs/en/migration/v6-to-v7.md',
+    ] as $agentRoute) {
+        if (!str_contains($agentGuide, '(' . $agentRoute . ')')) {
+            throw new RuntimeException('Archive-installed AGENTS.md is missing navigation route: ' . $agentRoute);
+        }
+    }
+    assertLocalMarkdownLinks($extract, 'AGENTS.md', $agentGuide);
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($extract, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST,
@@ -187,6 +206,7 @@ try {
         'members' => count($paths),
         'bytes' => filesize($archive),
         'orchestration_consumer' => 'passed',
+        'agent_navigation' => 'passed',
         'packaged_skill' => 'passed',
         'durable_postgres_consumer' => $durableConsumer,
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL);
@@ -253,4 +273,20 @@ function removeTree(string $path): void
         }
     }
     rmdir($path);
+}
+
+function assertLocalMarkdownLinks(string $root, string $document, string $contents): void
+{
+    preg_match_all('/\[[^]]*]\(([^)]+)\)/', $contents, $matches);
+    foreach ($matches[1] as $link) {
+        if (preg_match('~^(?:[a-z]+:|//|#)~i', $link) === 1) {
+            continue;
+        }
+        [$targetLink] = explode('#', $link, 2);
+        $target = realpath(dirname($root . '/' . $document) . '/' . rawurldecode($targetLink));
+        if ($target === false || !is_file($target)
+            || !str_starts_with($target, rtrim($root, '/') . '/')) {
+            throw new RuntimeException($document . ' has a broken local link: ' . $link);
+        }
+    }
 }

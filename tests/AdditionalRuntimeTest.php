@@ -47,6 +47,8 @@ use Wolfcharaa\MessageBus\Exception\CleanupFailed;
 use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
+use Wolfcharaa\MessageBus\Exception\OutcomeUnknownDeliveryFailure;
+use Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure;
 use Wolfcharaa\MessageBus\HandlerServices;
 use Wolfcharaa\MessageBus\Idempotency\AtomicIdempotencyBoundary;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyAttempt;
@@ -1126,6 +1128,9 @@ final class AdditionalRuntimeTest extends TestCase
             ->classify(new CancellationRequested()));
         self::assertSame(FailureCategory::Incompatible, (new DefaultFailureClassifier())
             ->classify(new IncompatibleDeliveryFailure()));
+        self::assertSame(FailureCategory::Terminal, (new DefaultFailureClassifier())
+            ->classify(new TerminalDeliveryFailure()));
+        self::assertNull((new DefaultFailureClassifier())->classify(new \RuntimeException()));
     }
 
     public function testClassifierFailureRetainsBothThrowablesAndPersistsExactStage(): void
@@ -1184,6 +1189,88 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertSame('MBD107', $event->failureCode);
         self::assertSame(HandlerExecutionFailure::class, $event->relatedFailureClass);
         self::assertStringNotContainsString('sensitive', (string) json_encode($event->normalized()));
+    }
+
+    public function testOutcomeUnknownWrapperBypassesApplicationClassifierAndStopsRetry(): void
+    {
+        $cause = new \RuntimeException('sensitive remote timeout detail');
+        $failure = new OutcomeUnknownDeliveryFailure($cause);
+        self::assertSame(
+            'Delivery outcome is unknown because an external effect may have completed; '
+            . 'ordinary retry is disabled.',
+            $failure->getMessage(),
+        );
+        self::assertStringNotContainsString($cause->getMessage(), $failure->getMessage());
+        self::assertSame($cause, $failure->getPrevious());
+        self::assertSame(
+            FailureCategory::OutcomeUnknown,
+            (new DefaultFailureClassifier())->classify($failure),
+        );
+
+        $classifier = new class implements FailureClassifier {
+            public int $calls = 0;
+
+            public function classify(\Throwable $failure): FailureCategory
+            {
+                ++$this->calls;
+
+                return FailureCategory::Retryable;
+            }
+        };
+        $handler = new FailingCommandHandler($failure);
+        $registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
+            FailingCommand::class,
+            FailingCommandHandler::class,
+        ]))->requireRegistry();
+        $backend = new InMemoryDeliveryBackend(new MutableClock(), new SequenceIdentities());
+        $codec = new JsonMessageCodec(FailingCommand::class);
+        $codecs = new MessageCodecs(
+            [FailingCommand::class => $codec],
+            ['failing.command' => [1 => $codec]],
+        );
+        $backend->accept($this->draft(
+            'delivery:outcome-unknown',
+            new DeliveryPolicy(TestDeliveryPolicy::Terminal, maxAttempts: 3),
+            $codecs->encode(new FailingCommand('external-effect')),
+            FailingCommand::class,
+            FailingCommandHandler::class,
+        ));
+        $runtime = new DeliveryWorkerRuntime(
+            $backend,
+            $codecs,
+            $registry,
+            new HandlerServices([FailingCommandHandler::class => $handler]),
+            self::createStub(MessageBus::class),
+            classifiers: new FailureClassifiers($classifier),
+            runtimeFailureSink: $runtimeFailures = new RecordingRuntimeFailureSink(),
+        );
+
+        self::assertSame(
+            WorkerIteration::Failed,
+            $runtime->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:outcome-unknown'),
+        );
+        $status = $backend->status(new DeliveryId('delivery:outcome-unknown'));
+        self::assertNotNull($status);
+        self::assertSame(DeliveryState::OutcomeUnknown, $status->state);
+        self::assertSame(FailureCategory::OutcomeUnknown->value, $status->lastFailureCategory);
+        self::assertNotNull($status->lastFailure);
+        self::assertSame(OutcomeUnknownDeliveryFailure::class, $status->lastFailure->failureClass);
+        self::assertSame(\RuntimeException::class, $status->lastFailure->relatedFailureClass);
+        self::assertSame(0, $classifier->calls);
+        self::assertSame($failure, $runtimeFailures->records[0]['failure']);
+        self::assertSame($cause, $runtimeFailures->records[0]['failure']->getPrevious());
+        self::assertSame(
+            FailureCategory::OutcomeUnknown->value,
+            $runtimeFailures->records[0]['event']->failureCategory,
+        );
+        self::assertStringNotContainsString(
+            $cause->getMessage(),
+            $status->lastFailure->encode(),
+        );
+        self::assertSame(
+            WorkerIteration::Idle,
+            $runtime->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:outcome-unknown'),
+        );
     }
 
     public function testCleanupFailurePreservesPrimaryAndAttemptsEveryCleanup(): void

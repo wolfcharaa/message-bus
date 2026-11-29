@@ -372,6 +372,13 @@ Stable configuration/registry diagnostic promoted to an exception.
 - `__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (
 ), ?Throwable $previous = NULL)`
 
+### `Wolfcharaa\MessageBus\Exception\OutcomeUnknownDeliveryFailure`
+
+Explicit terminal classification when an external effect may have happened.
+
+- Вид: `class`
+- `__construct(?Throwable $previous = NULL)`
+
 ### `Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch`
 
 Stored payload selected a codec different from the registered version decoder.
@@ -1503,10 +1510,10 @@ Row-specific fail-closed importer diagnostic.
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport`
 
-One bounded offline import result.
+One bounded offline import page.
 
 - Вид: `class`
-- `__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun)`
+- `__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun, ?string $nextCursor = NULL)`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6MessageMigration`
 
@@ -1521,7 +1528,7 @@ Offline standard-v6 importer; it never deletes or dual-writes the legacy table.
 
 - Вид: `class`
 - `__construct(PDO $pdo, Wolfcharaa\MessageBus\Adapter\Postgres\PostgresDeliveryBackend $backend, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities, Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration $configuration, string $schema = 'public')`
-- `import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false): Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport`
+- `import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false, ?string $afterLegacyQueueJobId = NULL): Wolfcharaa\MessageBus\Tooling\Migration\V6ImportReport`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6TargetMigration`
 
