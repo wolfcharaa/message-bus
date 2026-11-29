@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 7.0.0-beta.7 — 2026-11-29
+
 - Extended `doctor` into a fail-closed release preflight: it can verify the
   expected application build ID and validates registry-derived routes against
   the exact profile, policy, and idempotency catalogs before producers or
