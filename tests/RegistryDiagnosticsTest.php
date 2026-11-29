@@ -6,6 +6,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Context\MessageContext;
@@ -31,10 +32,11 @@ use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompilationResult;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
 use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
+use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 final class RegistryDiagnosticsTest extends TestCase
 {
@@ -108,6 +110,7 @@ final class RegistryDiagnosticsTest extends TestCase
         foreach (self::provideEveryRuntimeConfigurationDiagnosticNamesTargetExpectedAndActualConfigurationCases() as $case) {
             $registryCodes[] = $case[0];
         }
+        array_push($registryCodes, ...DeliveryRoutesTest::diagnosticCodes());
         usort($registryCodes, static function (string $left, string $right): int {
             $leftGroup = str_starts_with($left, 'MBR') ? 0 : 1;
             $rightGroup = str_starts_with($right, 'MBR') ? 0 : 1;
@@ -364,12 +367,16 @@ final class RegistryDiagnosticsTest extends TestCase
             'MBC001',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedQuery::class, RuntimeDetailedQueryHandler::class],
-                new DeliveryRoutes([$queryTarget => new DeliveryRoute(DeliveryMode::Inline)]),
+                new DeliveryRoutes([$queryTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                )]),
                 new DeliveryPolicies([]),
             ),
             $queryTarget,
             'no DeliveryRoute for a query target',
-            'route mode=inline, policy=default, lane=default',
+            'durable route profile=' . TestWorkerProfile::class . '::Default ("default"), policy='
+                . TestDeliveryPolicy::class . '::Default ("default")',
         ];
         yield 'MBC002 missing durable route' => [
             'MBC002',
@@ -379,37 +386,47 @@ final class RegistryDiagnosticsTest extends TestCase
                 new DeliveryPolicies([]),
             ),
             $commandTarget,
-            'one DeliveryRoute for this command target',
+            'one durable DeliveryRoute for this command target',
             'no route is configured',
-        ];
-        yield 'MBC003 non-durable command route' => [
-            'MBC003',
-            self::compileRuntimeConfiguration(
-                [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Inline)]),
-                new DeliveryPolicies([]),
-            ),
-            $commandTarget,
-            'route mode=durable',
-            'route mode=inline',
         ];
         yield 'MBC004 unknown delivery policy' => [
             'MBC004',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Durable, 'missing')]),
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Missing,
+                )]),
                 new DeliveryPolicies([]),
             ),
             $commandTarget,
-            'a registered DeliveryPolicy name',
-            'policy "missing" is not registered',
+            'policy ' . TestDeliveryPolicy::class . '::Missing ("missing-policy") registered in DeliveryPolicies',
+            'policy is not registered; available policies: none',
+        ];
+        yield 'MBC013 unknown worker profile' => [
+            'MBC013',
+            self::compileRuntimeConfiguration(
+                [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Missing,
+                    TestDeliveryPolicy::Default,
+                )]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                profiles: new WorkerProfiles([]),
+            ),
+            $commandTarget,
+            'profile ' . TestWorkerProfile::class . '::Missing ("missing-profile") registered in WorkerProfiles',
+            'profile is not registered; available profiles: none',
         ];
         yield 'MBC005 missing idempotency runtime' => [
             'MBC005',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Durable, 'idempotent')]),
-                new DeliveryPolicies(['idempotent' => new DeliveryPolicy('idempotent', idempotent: true)]),
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Idempotent,
+                )]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Idempotent, idempotent: true)]),
             ),
             $commandTarget,
             IdempotencyRuntime::class . ' configured with an atomic boundary',
@@ -419,8 +436,11 @@ final class RegistryDiagnosticsTest extends TestCase
             'MBC006',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Durable, 'unsafe')]),
-                new DeliveryPolicies(['unsafe' => self::unsafeLostRetryPolicy()]),
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Unsafe,
+                )]),
+                new DeliveryPolicies([self::unsafeLostRetryPolicy()]),
             ),
             $commandTarget,
             'retryLostAttempts=true requires idempotent=true',
@@ -430,8 +450,11 @@ final class RegistryDiagnosticsTest extends TestCase
             'MBC007',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Durable)]),
-                new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                )]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
                 self::idempotencyRuntime(['unknown.target']),
             ),
             'unknown.target',
@@ -442,8 +465,11 @@ final class RegistryDiagnosticsTest extends TestCase
             'MBC008',
             self::compileRuntimeConfiguration(
                 [RuntimeDetailedCommand::class, RuntimeDetailedCommandHandler::class],
-                new DeliveryRoutes([$commandTarget => new DeliveryRoute(DeliveryMode::Durable, 'idempotent')]),
-                new DeliveryPolicies(['idempotent' => new DeliveryPolicy('idempotent', idempotent: true)]),
+                new DeliveryRoutes([$commandTarget => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Idempotent,
+                )]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Idempotent, idempotent: true)]),
                 self::idempotencyRuntime([]),
             ),
             $commandTarget,
@@ -496,9 +522,15 @@ final class RegistryDiagnosticsTest extends TestCase
         DeliveryRoutes $routes,
         DeliveryPolicies $policies,
         ?IdempotencyRuntime $idempotency = null,
+        ?WorkerProfiles $profiles = null,
     ): \Closure {
         return static fn(): RegistryCompilationResult => (new RegistryCompiler(rules: [
-            new RuntimeConfigurationRule($routes, $policies, $idempotency),
+            new RuntimeConfigurationRule(
+                $routes,
+                $policies,
+                $profiles ?? new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+                $idempotency,
+            ),
         ]))->compile(new ExplicitClassSource($classes));
     }
 
@@ -527,7 +559,7 @@ final class RegistryDiagnosticsTest extends TestCase
             throw new \LogicException('Reflection did not create DeliveryPolicy.');
         }
         foreach ([
-            'name' => 'unsafe',
+            'id' => TestDeliveryPolicy::Unsafe,
             'maxAttempts' => 2,
             'retryDelaySeconds' => 0,
             'leaseSeconds' => 60,
@@ -784,6 +816,7 @@ final readonly class RuntimeDetailedCommand implements Command {}
 final readonly class RuntimeDetailedCommandHandler
 {
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(RuntimeDetailedCommand $command): void {}
 }
 

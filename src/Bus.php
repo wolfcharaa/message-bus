@@ -47,8 +47,9 @@ use Wolfcharaa\MessageBus\Receipt\PublicationReceipt;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
+use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 /**
  * Resolves one compiler-validated handler or handler middleware from the
@@ -108,6 +109,7 @@ final readonly class DurableRuntime
         public DurableDeliveryBackend $backend,
         public MessageCodecs $codecs,
         public DeliveryPolicies $policies,
+        public WorkerProfiles $profiles,
     ) {}
 }
 
@@ -179,22 +181,25 @@ final class DefaultMessageBus implements MessageBusContract
                 if ($binding->role === MessageRole::Query || $binding->role === MessageRole::Request) {
                     continue;
                 }
-                $route = $this->routes->route($binding);
-                if ($binding->role === MessageRole::Command && $route->mode !== DeliveryMode::Durable) {
-                    throw new \InvalidArgumentException(
-                        'Command binding "' . $binding->id . '" for message ' . $messageClass
-                        . ' requires route mode durable; got ' . $route->mode->value . '.',
-                    );
-                }
-                if ($route->mode === DeliveryMode::Durable) {
-                    if (!$this->durable instanceof DurableRuntime || !$this->durable->codecs->canEncode($messageClass)) {
+                if (!$this->routes->has($binding)) {
+                    if ($binding->role === MessageRole::Command) {
                         throw new \InvalidArgumentException(
-                            'Durable binding "' . $binding->id . '" for message ' . $messageClass
-                            . ' requires a configured DurableRuntime and registered encoder.',
+                            'Command binding "' . $binding->id . '" for message ' . $messageClass
+                            . ' requires one durable #[Delivery] route.',
                         );
                     }
-                    $this->durable->policies->get($route->policy);
+
+                    continue;
                 }
+                $route = $this->routes->route($binding);
+                if (!$this->durable instanceof DurableRuntime || !$this->durable->codecs->canEncode($messageClass)) {
+                    throw new \InvalidArgumentException(
+                        'Durable binding "' . $binding->id . '" for message ' . $messageClass
+                        . ' requires a configured DurableRuntime and registered encoder.',
+                    );
+                }
+                $this->durable->policies->get($route->policy);
+                $this->durable->profiles->get($route->profile);
             }
         }
     }
@@ -294,19 +299,9 @@ final class DefaultMessageBus implements MessageBusContract
         }
         $binding = $bindings[0];
         $route = $this->routes->route($binding);
-        if ($route->mode !== DeliveryMode::Durable) {
-            throw new CommandNotAccepted(
-                'Command ' . $message::class . ' message ' . $metadata->messageId->value
-                    . ' target ' . $binding->id . ' requires a durable route at delivery_acceptance.',
-                messageId: $metadata->messageId,
-                messageName: $message::class,
-                targetId: $binding->id,
-                stage: FailureStage::DeliveryAcceptance,
-            );
-        }
 
         try {
-            $entry = $this->accept($binding, $message, $metadata, $route->policy, $route->lane);
+            $entry = $this->accept($binding, $message, $metadata, $route);
         } catch (\Throwable $failure) {
             throw new CommandNotAccepted(
                 'Command ' . $message::class . ' message ' . $metadata->messageId->value
@@ -327,26 +322,27 @@ final class DefaultMessageBus implements MessageBusContract
         $entries = [];
         $failures = [];
         foreach ($this->registry->handlersFor($message) as $binding) {
-            $route = $this->routes->route($binding);
+            $durable = $this->routes->has($binding);
 
             try {
-                if ($route->mode === DeliveryMode::Durable) {
-                    $entries[] = $this->accept($binding, $message, $metadata, $route->policy, $route->lane);
+                if ($durable) {
+                    $route = $this->routes->route($binding);
+                    $entries[] = $this->accept($binding, $message, $metadata, $route);
                 } else {
                     $this->invoke($binding, $message, $metadata);
                     $entries[] = new PublicationEntry(
                         $binding->id,
-                        $route->mode === DeliveryMode::TestInline
-                            ? PublicationOutcome::TestInlineCompleted
-                            : PublicationOutcome::Completed,
+                        PublicationOutcome::Completed,
                     );
                 }
             } catch (\Throwable $failure) {
                 $entries[] = new PublicationEntry(
                     $binding->id,
                     PublicationOutcome::Failed,
-                    failureCategory: 'inline_handler_error',
-                    failureSummary: 'Inline event handler execution failed.',
+                    failureCategory: $durable ? 'durable_delivery_error' : 'inline_handler_error',
+                    failureSummary: $durable
+                        ? 'Durable event delivery acceptance failed.'
+                        : 'Inline event handler execution failed.',
                     failureClass: $failure::class,
                 );
                 $failures[] = $failure;
@@ -366,8 +362,7 @@ final class DefaultMessageBus implements MessageBusContract
         HandlerBinding $binding,
         Message $message,
         MessageMetadata $metadata,
-        string $policy,
-        string $lane,
+        DeliveryRoute $route,
     ): PublicationEntry {
         $runtime = $this->durable
             ?? throw new \LogicException('Durable runtime capability is not configured.');
@@ -379,8 +374,8 @@ final class DefaultMessageBus implements MessageBusContract
             targetId: $binding->id,
             handlerClass: $binding->handlerClass,
             handlerMethod: $binding->method,
-            lane: $lane,
-            policy: $runtime->policies->get($policy),
+            profile: $route->profileValue(),
+            policy: $runtime->policies->get($route->policy),
             role: $binding->role,
         ));
         $outcome = $acceptance->state === DeliveryState::Staged
@@ -395,7 +390,7 @@ final class DefaultMessageBus implements MessageBusContract
             causationId: $metadata->causationId,
             messageName: $message::class,
             targetId: $binding->id,
-            route: $lane,
+            route: $route->profileValue(),
             outcome: $acceptance->state->value,
         ));
 

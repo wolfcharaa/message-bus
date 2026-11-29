@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 3
+contract_revision: 5
 ---
 
 # Configuration reference
@@ -9,13 +9,24 @@ The library reads no environment variables. The host explicitly composes registr
 
 - Orchestration-only requires registry, handlers, and routes.
 
-- Durable adds a backend, codecs, policies, worker profile/control, and observer as required.
+- Durable requires `#[Delivery(profileEnum, policyEnum)]` on each Command
+  handler and on only those Event subscriptions that must be durable. Event
+  subscriptions without the attribute execute inline. Add a backend,
+  `DeliveryPolicies`, `WorkerProfiles`, worker control, and observation as
+  required. Standard codecs and routes are derived from the compiled registry
+  by `PostgresRuntime`.
+
+- Pass an explicit `DeliveryRoutes` only for tests or an intentional dynamic
+  override. It replaces attribute-derived routes as a complete map and is
+  validated before PostgreSQL runtime construction.
 
 - Handler execution composes global middleware objects, durable-policy class
   references, and classes compiled from `#[Handler(middleware: [...])]` in that
   order. Referenced classes resolve through the handler application scope.
 
-- An unknown handler, context factory, route, codec, or policy blocks construction or bootstrap.
+- An unknown handler, context factory, route, codec, policy enum case, or worker
+  profile enum case blocks construction/bootstrap. Policy/profile backed values
+  must be non-empty and unique in their registries.
 
 - For a quick start, `ComposerDirectoryClassSource::fromComposerJson()` reads
   only root production `psr-4`, `classmap`, and `exclude-from-classmap`.

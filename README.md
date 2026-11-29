@@ -84,9 +84,15 @@ composer require --dev composer/class-map-generator:^1.8
 - Query/Request выполняются сразу и имеют ровно один handler.
 - Command всегда durable и возвращает `CommandReceipt` после `staged` либо
   `accepted`, а не после исполнения. Не зависящий от PHP class target задаётся
-  через `#[Handler(bindingId: 'command.name')]`.
+  через `#[Handler(bindingId: 'command.name')]`, а соседний `#[Delivery]`
+  ссылается на application-owned enum cases `WorkerProfileId` и
+  `DeliveryPolicyId`; compiler сохраняет точные class/case/value в registry
+  artifact. `bindingId` идентифицирует получателя, а worker profile — очередь и
+  пул исполнения, поэтому они не дублируют друг друга.
 - Event пытается доставить каждый subscription и при partial failure бросает
-  `PublicationFailed` с полным `PublicationReceipt`.
+  `PublicationFailed` с полным `PublicationReceipt`. Event handler без
+  `#[Delivery]` выполняется inline; с `#[Delivery]` — durable соответствующим
+  worker profile.
 - Handler attempt выполняется в явном порядке global middleware → middleware
   delivery policy → middleware конкретного `#[Handler]` → handler. Все class
   references разрешаются через тот же DI scope, а container failures не

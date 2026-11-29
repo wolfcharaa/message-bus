@@ -101,7 +101,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         $backend = new PostgresDeliveryBackend($this->pdo, $identities);
         $deliveryId = new DeliveryId('delivery:postgres-0001');
         $policy = new DeliveryPolicy(
-            'integration',
+            TestDeliveryPolicy::Integration,
             maxAttempts: 2,
             retryDelaySeconds: 0,
             leaseSeconds: 30,
@@ -132,6 +132,7 @@ final class PostgresBackendIntegrationTest extends TestCase
 
         $first = $backend->claim('default', 'worker:integration');
         self::assertNotNull($first);
+        self::assertSame(TestDeliveryPolicy::Integration, $first->delivery->policy->id);
         self::assertSame([PostgresPolicyMiddleware::class], $first->delivery->policy->middleware);
         self::assertTrue($backend->heartbeat($first));
         self::assertFalse($backend->cancellationRequested($first));
@@ -287,7 +288,6 @@ final class PostgresBackendIntegrationTest extends TestCase
         $control->report(new WorkerStatus(
             'worker:postgres-0001',
             'default',
-            'default',
             1_234,
             'paused',
             0,
@@ -306,7 +306,6 @@ final class PostgresBackendIntegrationTest extends TestCase
         self::assertSame(2, $resumed->state->revision);
         $control->report(new WorkerStatus(
             'worker:postgres-0001',
-            'default',
             'default',
             1_234,
             'stopped',
@@ -357,7 +356,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         $missing = new DeliveryId('delivery:error-contract-missing');
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $missing,
-            new DeliveryPolicy('replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::Replay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -368,7 +367,7 @@ final class PostgresBackendIntegrationTest extends TestCase
 
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $deliveryId,
-            new DeliveryPolicy('replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::Replay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -386,7 +385,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         $statement->execute(['state' => 'succeeded', 'delivery_id' => $deliveryId->value]);
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $deliveryId,
-            new DeliveryPolicy('replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::Replay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -399,7 +398,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         $statement->execute(['state' => 'outcome_unknown', 'delivery_id' => $deliveryId->value]);
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $deliveryId,
-            new DeliveryPolicy('non-idempotent-replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::NonIdempotentReplay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -410,7 +409,7 @@ final class PostgresBackendIntegrationTest extends TestCase
         );
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $deliveryId,
-            new DeliveryPolicy('safe-replay', idempotent: true),
+            new DeliveryPolicy(TestDeliveryPolicy::SafeReplay, idempotent: true),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -560,7 +559,7 @@ final class PostgresBackendIntegrationTest extends TestCase
             $backend,
             new CompiledRegistry([], 'fingerprint'),
             new MessageCodecs([], []),
-            new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+            new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
             new RandomIdentityGenerator(),
             new V6ImportConfiguration([], []),
         );
@@ -621,7 +620,7 @@ final class PostgresBackendIntegrationTest extends TestCase
             'TestHandler',
             '__invoke',
             'default',
-            new DeliveryPolicy('integration'),
+            new DeliveryPolicy(TestDeliveryPolicy::Integration),
         ));
     }
 
@@ -640,7 +639,7 @@ final class PostgresBackendIntegrationTest extends TestCase
             'TestHandler',
             '__invoke',
             'default',
-            new DeliveryPolicy('integration'),
+            new DeliveryPolicy(TestDeliveryPolicy::Integration),
         );
     }
 

@@ -78,11 +78,11 @@ final class InMemoryDeliveryBackend implements DurableDeliveryBackend
         return new DeliveryAcceptance($delivery->deliveryId, DeliveryState::Accepted);
     }
 
-    public function claim(string $lane, string $workerId): ?ClaimedDelivery
+    public function claim(string $profile, string $workerId): ?ClaimedDelivery
     {
         $eligible = array_filter(
             $this->deliveries,
-            fn(DeliveryDraft $draft, string $key): bool => $draft->lane === $lane
+            fn(DeliveryDraft $draft, string $key): bool => $draft->profile === $profile
                 && \in_array($this->statuses[$key]->state, [DeliveryState::Accepted, DeliveryState::RetryWait], true),
             ARRAY_FILTER_USE_BOTH,
         );
@@ -288,7 +288,7 @@ final class InMemoryDeliveryBackend implements DurableDeliveryBackend
             $original->targetId,
             $original->handlerClass,
             $original->handlerMethod,
-            $original->lane,
+            $original->profile,
             $policy,
             $deliveryId,
             $original->role,

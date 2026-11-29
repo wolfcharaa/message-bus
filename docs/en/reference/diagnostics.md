@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 7
+contract_revision: 8
 ---
 
 # Diagnostics reference
@@ -70,18 +70,27 @@ A private static handler, for example, produces:
 
 ## Runtime configuration (`MBC`)
 
-`RuntimeConfigurationRule` emits these codes. `symbol` and `message` identify the exact compiled target.
+`RegistryCompiler` emits attribute codes `MBC009`–`MBC012` while creating the
+artifact. `DeliveryRoutes::fromRegistry()`, `RuntimeConfigurationRule`, and
+`PostgresRuntime::create()` validate the loaded/overridden plan. `symbol` and
+`message` identify the exact compiled target. When attribute construction
+throws, `cause_class` and `InvalidMessageBusConfiguration::getPrevious()` retain
+the original throwable.
 
 | Code | Exact condition | Correction |
 | --- | --- | --- |
-| `MBC001` | A Query or Request target has a route although it executes inline; `actual` includes mode, policy, and lane. | Remove the unused `DeliveryRoute`. |
-| `MBC002` | A Command or Event target has no route. | Configure one route for the target ID in `symbol`. |
-| `MBC003` | A Command route uses `inline` or `test_inline`; `actual` shows the mode. | Set mode to `durable`. |
-| `MBC004` | A durable route names a policy absent from `DeliveryPolicies`; `actual` includes the name. | Register that exact policy or correct the route. |
+| `MBC001` | A Query or Request target has an explicit route although synchronous dispatch will not use it; `actual` names the exact profile and policy enum cases. | Remove the unused `DeliveryRoute` for the target in `symbol`. |
+| `MBC002` | A Command target has no route in an explicitly overridden `DeliveryRoutes` map. | Configure one durable route for the Command target ID in `symbol`, or derive the complete map from the registry. |
+| `MBC004` | A durable route references an exact `DeliveryPolicyId` enum case absent from `DeliveryPolicies`; `actual` lists the registered policies. | Register that same enum case or correct the handler route. |
 | `MBC005` | An idempotent policy is used without an `IdempotencyRuntime` atomic boundary. | Compose `IdempotencyRuntime` with the durable runtime. |
 | `MBC006` | `retryLostAttempts=true` while `idempotent=false`. | Enable idempotency with a correct atomic boundary or disable automatic retry. |
 | `MBC007` | An identity resolver references a target absent from the compiled registry. | Remove/correct the stale ID or make the intended target discoverable. |
 | `MBC008` | An idempotent target has no resolver for its exact target ID. | Register a target-scoped resolver for `symbol`. |
+| `MBC009` | A Command handler has no `#[Delivery]`, or a loaded Command binding has no compiled route; `expected` names the exact handler method. | Add one `#[Delivery(profile, policy)]` to that Command method and rebuild the registry artifact. An Event may intentionally omit it for inline publication. |
+| `MBC010` | A Command or Event handler has more than one `#[Delivery]`; `actual` contains the exact count and method. | Leave exactly one declaration on a Command and at most one on an Event, then rebuild the artifact. |
+| `MBC011` | A Query or Request handler declares `#[Delivery]`, or a loaded synchronous binding contains a route. | Remove the attribute/route; synchronous roles use no delivery route, then rebuild the artifact. |
+| `MBC012` | Constructing `#[Delivery]` or its `DeliveryRoute` failed; `actual` names the exception and reason, `cause_class` identifies its type, and `previous` preserves it. | Pass application enum cases implementing `WorkerProfileId` and `DeliveryPolicyId`; both must be backed by non-empty strings. Correct the handler named by `expected`, then rebuild the artifact. |
+| `MBC013` | A durable route references an exact `WorkerProfileId` enum case absent from `WorkerProfiles`; `actual` lists the registered profiles. | Register that same enum case in `WorkerProfiles` or correct the route before starting producers or workers. |
 
 ## Runtime failure descriptors (`MBD`)
 

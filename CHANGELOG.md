@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Added method-level `#[Delivery(profile, policy)]` with application-owned
+  string-backed `WorkerProfileId` and `DeliveryPolicyId` enums, compiled exact
+  enum class/case/value references into registry artifacts, and derived
+  production routes with `DeliveryRoutes::fromRegistry()` without directory
+  scanning or runtime attribute reflection.
+- Made every Command durable, made an Event inline only when its handler omits
+  `#[Delivery]`, and removed the ambiguous delivery mode and test-inline
+  outcome from the beta API.
+- Made one worker profile the single public identity of a durable queue and
+  its worker pool, added validated `WorkerProfiles`, and added `MBC013` for an
+  exact route profile that is not registered at startup.
+- Replaced string policy names with exact enum cases, kept one policy per
+  delivery, and retained middleware composition for multiple cross-cutting
+  behaviors.
+- Made `PostgresRuntime::create()` derive routes by default, validate the full
+  route/policy/idempotency plan, and expose the canonical registry and resolved
+  routes; explicit maps remain available for tests and dynamic overrides.
+- Added actionable diagnostics `MBC009`–`MBC013` for missing, duplicate,
+  synchronous-role, and invalid delivery declarations while preserving the
+  original attribute exception as `previous`.
+- Changed the beta `PostgresRuntime::create()` parameter order to accept
+  required `DeliveryPolicies` and `WorkerProfiles` before optional
+  `DeliveryRoutes`; named-argument callers can remove `routes` when adopting
+  attribute-derived routing.
 - Made composition, codec, idempotency, replay, worker-control, schema, and
   migration failures name the exact message, binding, target, delivery,
   migration, catalog area, expected state, and observed state involved.

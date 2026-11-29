@@ -30,6 +30,7 @@ final class SendWelcomeHandler
         bindingId: 'command.send-welcome',
         middleware: [ValidateRecipient::class, AuditWelcome::class],
     )]
+    #[Delivery(AppWorkerProfile::Email, AppPolicy::Transactional)]
     public function __invoke(SendWelcome $command): void
     {
     }
@@ -41,11 +42,12 @@ scope as handlers. The container creates the middleware when that binding is
 invoked. A `get()` exception escapes unchanged; `MBR030` rejects a class that
 does not implement `HandlerMiddleware` while compiling the registry.
 
-A durable policy can add reusable attempt semantics:
+A durable policy selected by `#[Delivery(..., AppPolicy::Transactional)]` can add reusable
+attempt semantics:
 
 ```php
 $policy = new DeliveryPolicy(
-    name: 'transactional',
+    id: AppPolicy::Transactional,
     maxAttempts: 3,
     middleware: [TransactionMiddleware::class],
 );

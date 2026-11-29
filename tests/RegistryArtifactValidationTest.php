@@ -9,6 +9,7 @@ use Wolfcharaa\MessageBus\Context\MessageContext;
 use Wolfcharaa\MessageBus\Contract\Query;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
 
 final class RegistryArtifactValidationTest extends TestCase
 {
@@ -45,35 +46,35 @@ final class RegistryArtifactValidationTest extends TestCase
                 'Compiled registry artifact root must be a JSON object; got list.',
             ],
             'schema' => [
-                '{"schema":2}',
-                'Compiled registry artifact schema must be 1; got 2.',
+                '{"schema":1}',
+                'Compiled registry artifact schema must be 2; got 1.',
             ],
             'root key' => [
-                '{"0":"invalid","schema":1}',
+                '{"0":"invalid","schema":2}',
                 'Compiled registry artifact root key must be a string; got 0.',
             ],
             'registry fingerprint' => [
-                '{"schema":1,"bindings":[],"application_build_id":null,"content_hash":"hash"}',
+                '{"schema":2,"bindings":[],"application_build_id":null,"content_hash":"hash"}',
                 'Compiled registry field must be a string: registry_fingerprint',
             ],
             'application build ID type' => [
-                '{"schema":1,"registry_fingerprint":"fingerprint","bindings":[],"application_build_id":42,"content_hash":"hash"}',
+                '{"schema":2,"registry_fingerprint":"fingerprint","bindings":[],"application_build_id":42,"content_hash":"hash"}',
                 'Compiled registry field must be string|null: application_build_id',
             ],
             'bindings type' => [
-                '{"schema":1,"registry_fingerprint":"fingerprint","bindings":"invalid","application_build_id":null,"content_hash":"hash"}',
+                '{"schema":2,"registry_fingerprint":"fingerprint","bindings":"invalid","application_build_id":null,"content_hash":"hash"}',
                 'Compiled registry bindings must be a list.',
             ],
             'binding shape' => [
-                '{"schema":1,"registry_fingerprint":"fingerprint","bindings":[[]],"application_build_id":null,"content_hash":"hash"}',
+                '{"schema":2,"registry_fingerprint":"fingerprint","bindings":[[]],"application_build_id":null,"content_hash":"hash"}',
                 'Compiled registry binding #0 must be a JSON object; got list.',
             ],
             'binding field type' => [
-                '{"schema":1,"registry_fingerprint":"fingerprint","bindings":[{"id":[]}],"application_build_id":null,"content_hash":"hash"}',
+                '{"schema":2,"registry_fingerprint":"fingerprint","bindings":[{"id":[]}],"application_build_id":null,"content_hash":"hash"}',
                 'Compiled registry binding #0 field "id" must use a string key and bool|int|string|null value; got array.',
             ],
             'content hash' => [
-                '{"schema":1,"registry_fingerprint":"fingerprint","bindings":[],"application_build_id":null,"content_hash":"invalid"}',
+                '{"schema":2,"registry_fingerprint":"fingerprint","bindings":[],"application_build_id":null,"content_hash":"invalid"}',
                 'Compiled registry artifact hash does not match its content.',
             ],
         ];
@@ -111,6 +112,11 @@ final class RegistryArtifactValidationTest extends TestCase
             'handler class' => [
                 [...$base, 'handler_class' => 'Application\MissingHandler'],
                 'Compiled registry binding #0 handler_class "Application\MissingHandler" must be an autoloadable class.',
+            ],
+            'handler method' => [
+                [...$base, 'handler_method' => 'missingMethod'],
+                'Compiled registry binding #0 handler_method "missingMethod" must exist on handler_class "'
+                    . ArtifactValidationHandler::class . '".',
             ],
             'context class' => [
                 [...$base, 'context_class' => \stdClass::class],
@@ -158,9 +164,66 @@ final class RegistryArtifactValidationTest extends TestCase
             );
         }
     }
+
+    public function testInvalidDeliveryRouteNamesArtifactBindingAndExactCause(): void
+    {
+        $base = [
+            'id' => ArtifactValidationQuery::class,
+            'message_class' => ArtifactValidationQuery::class,
+            'role' => 'query',
+            'handler_class' => ArtifactValidationHandler::class,
+            'handler_method' => '__invoke',
+            'context_class' => null,
+            'subscription_id' => null,
+            'middleware' => [],
+            'delivery_profile_class' => TestWorkerProfile::class,
+            'delivery_profile_case' => TestWorkerProfile::Default->name,
+            'delivery_profile_value' => TestWorkerProfile::Default->value,
+            'delivery_policy_class' => TestDeliveryPolicy::class,
+            'delivery_policy_case' => TestDeliveryPolicy::Default->name,
+            'delivery_policy_value' => TestDeliveryPolicy::Default->value,
+        ];
+
+        try {
+            (new RegistryArtifact('fingerprint', [[
+                ...$base,
+                'delivery_profile_class' => \stdClass::class,
+            ]], null, 'unchecked-in-memory-hash'))->registry();
+            self::fail('Non-enum artifact worker profile was accepted.');
+        } catch (\UnexpectedValueException $failure) {
+            self::assertSame(
+                'Compiled registry binding #0 delivery_profile_class "stdClass" must be an autoloadable enum '
+                    . 'implementing ' . WorkerProfileId::class . '.',
+                $failure->getMessage(),
+            );
+            self::assertNull($failure->getPrevious());
+        }
+
+        try {
+            (new RegistryArtifact('fingerprint', [[
+                ...$base,
+                'delivery_policy_value' => 'changed-after-build',
+            ]], null, 'unchecked-in-memory-hash'))->registry();
+            self::fail('Changed enum-backed policy value was accepted.');
+        } catch (\UnexpectedValueException $failure) {
+            self::assertSame(
+                'Compiled registry binding #0 delivery_policy '
+                    . TestDeliveryPolicy::class . '::Default has backed value "default" '
+                    . 'but artifact stores "changed-after-build"; rebuild the registry artifact.',
+                $failure->getMessage(),
+            );
+            self::assertNull($failure->getPrevious());
+        }
+    }
 }
 
 /** @implements Query<string> */
 final readonly class ArtifactValidationQuery implements Query {}
 
-final readonly class ArtifactValidationHandler {}
+final readonly class ArtifactValidationHandler
+{
+    public function __invoke(ArtifactValidationQuery $query): string
+    {
+        return $query::class;
+    }
+}

@@ -15,6 +15,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\FailureClassifiers;
 use Wolfcharaa\MessageBus\DurableRuntime;
+use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Identity\IdentityGenerator;
@@ -30,9 +31,12 @@ use Wolfcharaa\MessageBus\Observability\ObserverFailureSink;
 use Wolfcharaa\MessageBus\Observability\RuntimeFailureSink;
 use Wolfcharaa\MessageBus\Observability\RuntimeObserver;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
+use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
+use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
 use Wolfcharaa\MessageBus\SystemClock;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 /**
  * Ready process-local PostgreSQL composition for dispatch, workers and operations.
@@ -47,6 +51,9 @@ use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 final readonly class PostgresRuntime
 {
     private function __construct(
+        public CompiledRegistry $registry,
+        public DeliveryRoutes $routes,
+        public WorkerProfiles $profiles,
         public PostgresDeliveryBackend $backend,
         public MessageCodecs $codecs,
         public DefaultMessageBus $bus,
@@ -67,8 +74,9 @@ final readonly class PostgresRuntime
         \PDO $pdo,
         CompiledRegistry $registry,
         HandlerServiceResolver $handlers,
-        DeliveryRoutes $routes,
         DeliveryPolicies $policies,
+        WorkerProfiles $profiles,
+        ?DeliveryRoutes $routes = null,
         ?MessageCodecs $codecs = null,
         array $nativeConcretePaths = [],
         string $schema = 'public',
@@ -84,15 +92,34 @@ final readonly class PostgresRuntime
         ?IdempotencyRuntime $idempotency = null,
         RuntimeFailureSink $runtimeFailureSink = new NullRuntimeFailureSink(),
     ): self {
+        $resolvedRoutes = $routes ?? DeliveryRoutes::fromRegistry($registry);
+        $configurationDiagnostics = (new RuntimeConfigurationRule(
+            $resolvedRoutes,
+            $policies,
+            $profiles,
+            $idempotency,
+        ))->validate($registry);
+        if ($configurationDiagnostics !== []) {
+            throw new InvalidMessageBusConfiguration(
+                'MessageBus PostgreSQL runtime configuration failed with '
+                    . \count($configurationDiagnostics) . ' error(s): '
+                    . implode(' | ', array_map(
+                        static fn(RegistryDiagnostic $diagnostic): string => $diagnostic->message,
+                        $configurationDiagnostics,
+                    )),
+                $configurationDiagnostics,
+            );
+        }
+
         $resolvedCodecs = $codecs ?? MessageCodecs::fromRegistry($registry, $nativeConcretePaths);
         $backend = new PostgresDeliveryBackend($pdo, $identities, $schema);
         $bus = new DefaultMessageBus(
             registry: $registry,
             handlers: $handlers,
-            routes: $routes,
+            routes: $resolvedRoutes,
             contextFactories: $contextFactories,
             middleware: $middleware,
-            durable: new DurableRuntime($backend, $resolvedCodecs, $policies),
+            durable: new DurableRuntime($backend, $resolvedCodecs, $policies, $profiles),
             clock: $clock,
             identities: $identities,
             metadataSchema: $metadataSchema,
@@ -117,6 +144,9 @@ final readonly class PostgresRuntime
         );
 
         return new self(
+            registry: $registry,
+            routes: $resolvedRoutes,
+            profiles: $profiles,
             backend: $backend,
             codecs: $resolvedCodecs,
             bus: $bus,

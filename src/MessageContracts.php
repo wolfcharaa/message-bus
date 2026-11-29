@@ -65,6 +65,45 @@ interface MessageBus
 
 namespace Wolfcharaa\MessageBus\Attribute;
 
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
+
+/**
+ * Declares durable delivery for one Command owner or Event subscription.
+ *
+ * The attribute belongs on the same method as #[Handler]. Query and Request
+ * handlers must not declare it. A Command requires exactly one declaration;
+ * an Event without it executes inline in the publisher process. The profile
+ * selects the worker pool/queue and the policy selects one immutable delivery
+ * configuration. Both identifiers are application-owned string-backed enums.
+ * DeliveryRoutes::fromRegistry() turns declarations into the canonical route
+ * map. The attribute is mechanically repeatable only so the compiler can
+ * report MBC010 with the exact method and count; more than one is invalid.
+ *
+ * @api application
+ */
+#[\Attribute(\Attribute::TARGET_METHOD | \Attribute::IS_REPEATABLE)]
+final readonly class Delivery
+{
+    public function __construct(
+        public WorkerProfileId $profile,
+        public DeliveryPolicyId $policy,
+    ) {
+        if (!\is_string($this->profile->value) || $this->profile->value === '') {
+            throw new \InvalidArgumentException(
+                'Delivery profile ' . $this->profile::class . '::' . $this->profile->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->profile->value) . '.',
+            );
+        }
+        if (!\is_string($this->policy->value) || $this->policy->value === '') {
+            throw new \InvalidArgumentException(
+                'Delivery policy ' . $this->policy::class . '::' . $this->policy->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->policy->value) . '.',
+            );
+        }
+    }
+}
+
 /**
  * Marks one public handler method, its stable delivery identity, and local
  * middleware that wraps only this binding.

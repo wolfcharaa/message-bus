@@ -466,7 +466,7 @@ final class DeliveryReplayCommand extends JsonCommand
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         try {
-            $policy = $this->policies->get((string) $this->optionString($input, 'policy', true));
+            $policy = $this->policies->getByValue((string) $this->optionString($input, 'policy', true));
             $receipt = $this->operations->replay(
                 new DeliveryId((string) $this->optionString($input, 'delivery-id', true)),
                 $policy,
@@ -479,7 +479,7 @@ final class DeliveryReplayCommand extends JsonCommand
             $this->result($input, $output, [
                 'original_delivery_id' => $receipt->originalDeliveryId->value,
                 'new_delivery_id' => $receipt->newDeliveryId->value,
-                'policy' => $receipt->policy->name,
+                'policy' => $receipt->policy->id->value,
             ]);
 
             return Command::SUCCESS;
@@ -630,7 +630,7 @@ final class WorkerRunCommand extends JsonCommand
     {
         $this->setName('worker:run')
             ->setDescription('Run the configured PCNTL worker profile.')
-            ->addOption('profile', null, InputOption::VALUE_REQUIRED, 'Configured profile name', $this->profile->name);
+            ->addOption('profile', null, InputOption::VALUE_REQUIRED, 'Configured profile ID', $this->profile->value());
         $this->configureFormat();
     }
 
@@ -638,14 +638,14 @@ final class WorkerRunCommand extends JsonCommand
     {
         try {
             $profile = $this->optionString($input, 'profile', true);
-            if ($profile !== $this->profile->name) {
+            if ($profile !== $this->profile->value()) {
                 throw new \InvalidArgumentException(
-                    'Configured worker profile is ' . $this->profile->name . '; received ' . $profile . '.',
+                    'Configured worker profile is ' . $this->profile->value() . '; received ' . $profile . '.',
                 );
             }
             $this->supervisor->run($this->profile);
             $this->result($input, $output, [
-                'profile' => $this->profile->name,
+                'profile' => $this->profile->value(),
                 'outcome' => 'stopped',
             ]);
 
@@ -693,7 +693,6 @@ final class WorkerStatusCommand extends JsonCommand
             $this->result($input, $output, ['workers' => array_map(static fn(WorkerStatus $status): array => [
                 'worker_id' => $status->workerId,
                 'profile' => $status->profile,
-                'lane' => $status->lane,
                 'pid' => $status->pid,
                 'state' => $status->state,
                 'active_attempts' => $status->activeAttempts,

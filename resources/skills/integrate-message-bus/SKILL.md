@@ -23,7 +23,7 @@ Before changing Composer, configuration, migrations or source, inspect:
 - current Query/Request/Command/Event objects, handlers and result semantics;
 - whether the host needs only synchronous orchestration or durable delivery;
 - application transaction/outbox boundary, PDO ownership and migration flow;
-- durable lanes, retry/deadline/priority, cancellation/replay and idempotency;
+- durable worker profiles, retry/deadline/priority, cancellation/replay and idempotency;
 - portable metadata, payload versions/upcasters and custom context data;
 - worker process/deployment ownership and existing logging/metrics conventions;
 - tests and operational success criteria.
@@ -48,6 +48,17 @@ For orchestration-only, start from
 Compose the bounded registry source/compiler, exact handler service map, routes,
 and only required context factories or middleware. Build the registry artifact
 during release assembly; production startup loads and verifies it.
+
+Declare application string-backed enums implementing `WorkerProfileId` and
+`DeliveryPolicyId`. Put one `#[Delivery(AppProfile::Case,
+AppPolicy::Case)]` on the exact Command method that already has `#[Handler]`.
+Add it to an Event subscription only when that subscription must be durable;
+an Event method without it executes inline. Query and Request must not declare
+it. Register the same exact cases in `WorkerProfiles` and `DeliveryPolicies`.
+The compiler validates, fingerprints, and persists enum class/case/value
+references. Prefer `DeliveryRoutes::fromRegistry($registry)`; use a hand-written
+map only for tests or an intentional complete override. Never add independent
+mode, lane, profile-name, or policy-name strings around this contract.
 
 For interception, read `docs/en/guides/handler-middleware.md`. Pass ready
 process-local objects to `HandlerMiddlewares(global: [...])`, put
@@ -86,10 +97,15 @@ For durable PostgreSQL, additionally read
 `docs/en/getting-started/durable-postgres.md` and the database/worker operations
 references. Apply packaged immutable SQL through the host migration system.
 Prefer `PostgresRuntime::create()` for package-owned backend/bus/worker/schema/
-control composition. A child-runtime factory still creates a fresh host-owned
-PDO and a fresh `PostgresRuntime` after fork. Keep credentials, connection
-lifetime, deployment supervision, business transactions and durable business
-history in the host application.
+control composition. Omit `routes` to derive them from the compiled registry;
+pass them only for a deliberate complete override. Pass the validated
+`DeliveryPolicies` and `WorkerProfiles` catalogs used by the attributes. Select
+worker work with `$runtime->profiles->get(AppProfile::Case)`; processes using
+the same case compete for the same durable queue. Use
+`$runtime->registry->fingerprint` for process/build correlation. A child-runtime
+factory still creates a fresh host-owned PDO and a fresh `PostgresRuntime` after
+fork. Keep credentials, connection lifetime, deployment supervision, business
+transactions and durable business history in the host application.
 
 For a host that already owns one Symfony Console `Application`, register only
 the needed command groups through `Console::registerRegistry()`,
@@ -105,7 +121,8 @@ handler result. Prefer `#[Handler(bindingId: 'command.name')]` when its target
 must remain stable across PHP class renames; omitting it retains the class-name
 target for compatibility. Event identity remains `subscriptionId`; never put
 `bindingId` on Query, Request, or Event. Event returns aggregate publication
-evidence.
+evidence and each subscription independently chooses inline delivery by
+omitting `#[Delivery]` or durable delivery by declaring it.
 
 Durable Command/Event classes have stable `MessageName`, payload version and
 registered codecs. Use `MessageCodecs::fromRegistry()` for standard JSON and
@@ -152,7 +169,10 @@ Route the investigation by prefix:
   correct the message/handler declaration or Composer discovery and rebuild the
   registry artifact;
 - `MBC` — correct the exact target route, policy, idempotency runtime, or
-  resolver before starting the runtime;
+  resolver before starting the runtime; for `MBC009`–`MBC013`, correct the
+  exact `#[Delivery]` declaration named by `expected`, inspect `previous` for
+  constructor failures, ensure the exact profile/policy enum cases are present
+  in their catalogs, and rebuild the artifact;
 - `MBD` — correlate `stage`, delivery/message/attempt IDs, `failure_class`,
   optional `related_failure_class`, protected logs, and the original throwable
   delivered to the caller or `RuntimeFailureSink`;

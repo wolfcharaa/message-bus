@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Wolfcharaa\MessageBus\Registry;
 
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Context\MessageContext;
@@ -17,6 +18,7 @@ use Wolfcharaa\MessageBus\Contract\Request;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFactory;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
+use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 
 /**
  *  Message role derived exclusively from the message class marker.
@@ -53,6 +55,7 @@ final readonly class HandlerBinding
         public ?string $contextClass,
         public ?string $subscriptionId,
         public array $middleware = [],
+        public ?DeliveryRoute $deliveryRoute = null,
     ) {}
 }
 
@@ -485,6 +488,14 @@ final readonly class RegistryCompiler
                     $binding->contextClass,
                     $binding->subscriptionId,
                     $binding->middleware,
+                    $binding->deliveryRoute === null ? null : [
+                        $binding->deliveryRoute->profile::class,
+                        $binding->deliveryRoute->profile->name,
+                        $binding->deliveryRoute->profile->value,
+                        $binding->deliveryRoute->policy::class,
+                        $binding->deliveryRoute->policy->name,
+                        $binding->deliveryRoute->policy->value,
+                    ],
                 ];
             }
         }
@@ -770,6 +781,62 @@ final readonly class RegistryCompiler
             MessageRole::Command => $attribute->bindingId ?? $messageClass,
             default => $messageClass,
         };
+        $deliveryAttributes = $method->getAttributes(Delivery::class, \ReflectionAttribute::IS_INSTANCEOF);
+        $deliveryRoute = null;
+        if ($role === MessageRole::Query || $role === MessageRole::Request) {
+            if ($deliveryAttributes !== []) {
+                $diagnostics[] = $this->error(
+                    'MBC011',
+                    'A Query or Request handler declares #[Delivery], but synchronous dispatch does not use delivery routes.',
+                    $id,
+                    expected: 'no #[Delivery] attribute on ' . $role->value . ' handler ' . $symbol,
+                    actual: \count($deliveryAttributes) . ' #[Delivery] attribute(s) declared on ' . $symbol,
+                    sourcePath: $sourcePath,
+                    subjectKind: 'target',
+                );
+            }
+        } elseif ($role === MessageRole::Command && $deliveryAttributes === []) {
+            $diagnostics[] = $this->error(
+                'MBC009',
+                'A Command target has no declarative durable delivery route.',
+                (string) $id,
+                expected: 'exactly one #[Delivery] attribute on Command handler ' . $symbol,
+                actual: 'no #[Delivery] attribute is declared on ' . $symbol,
+                sourcePath: $sourcePath,
+                subjectKind: 'target',
+            );
+        } elseif (\count($deliveryAttributes) > 1) {
+            $diagnostics[] = $this->error(
+                'MBC010',
+                'A Command or Event target has duplicate declarative durable delivery routes.',
+                (string) $id,
+                expected: 'at most one #[Delivery] attribute on handler ' . $symbol
+                    . ($role === MessageRole::Command ? '; Command requires exactly one' : ''),
+                actual: \count($deliveryAttributes) . ' #[Delivery] attributes declared on ' . $symbol,
+                sourcePath: $sourcePath,
+                subjectKind: 'target',
+            );
+        } elseif ($deliveryAttributes !== []) {
+            try {
+                $delivery = $deliveryAttributes[0]->newInstance();
+                $deliveryRoute = new DeliveryRoute(
+                    $delivery->profile,
+                    $delivery->policy,
+                );
+            } catch (\Throwable $failure) {
+                $primaryCause ??= $failure;
+                $diagnostics[] = $this->error(
+                    'MBC012',
+                    'A #[Delivery] attribute could not be compiled into a delivery route.',
+                    (string) $id,
+                    expected: 'a valid #[Delivery] attribute on handler ' . $symbol,
+                    actual: 'attribute construction threw ' . $failure::class . ': ' . $failure->getMessage(),
+                    causeClass: $failure::class,
+                    sourcePath: $sourcePath,
+                    subjectKind: 'target',
+                );
+            }
+        }
         $bindings[$messageClass][] = new HandlerBinding(
             id: (string) $id,
             messageClass: $messageClass,
@@ -779,6 +846,7 @@ final readonly class RegistryCompiler
             contextClass: $contextClass,
             subscriptionId: $attribute->subscriptionId,
             middleware: $attribute->middleware,
+            deliveryRoute: $deliveryRoute,
         );
     }
 
@@ -896,6 +964,7 @@ final readonly class RegistryCompiler
         ?string $actual = null,
         ?string $causeClass = null,
         ?string $sourcePath = null,
+        string $subjectKind = 'symbol',
     ): RegistryDiagnostic {
         return RegistryDiagnosticFactory::error(
             $code,
@@ -905,6 +974,7 @@ final readonly class RegistryCompiler
             $actual ?? 'the declaration was rejected',
             $causeClass,
             $sourcePath,
+            $subjectKind,
         );
     }
 

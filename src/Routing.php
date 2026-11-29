@@ -5,25 +5,17 @@ declare(strict_types=1);
 namespace Wolfcharaa\MessageBus\Routing;
 
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
+use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
+use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFactory;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
-use Wolfcharaa\MessageBus\Registry\DiagnosticSeverity;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
 use Wolfcharaa\MessageBus\Registry\RegistryValidationRule;
-
-/**
- *  Execution boundary selected for one Command owner or Event subscription.
- *
- * @api application
- */
-enum DeliveryMode: string
-{
-    case Inline = 'inline';
-    case Durable = 'durable';
-    case TestInline = 'test_inline';
-}
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 /**
  *  Immutable route for one independently tracked target.
@@ -33,16 +25,27 @@ enum DeliveryMode: string
 final readonly class DeliveryRoute
 {
     public function __construct(
-        public DeliveryMode $mode,
-        public string $policy = 'default',
-        public string $lane = 'default',
+        public WorkerProfileId $profile,
+        public DeliveryPolicyId $policy,
     ) {
-        if ($this->policy === '') {
-            throw new \InvalidArgumentException('DeliveryRoute policy must not be empty.');
+        if (!\is_string($this->profile->value) || $this->profile->value === '') {
+            throw new \InvalidArgumentException(
+                'DeliveryRoute profile ' . $this->profile::class . '::' . $this->profile->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->profile->value) . '.',
+            );
         }
-        if ($this->lane === '') {
-            throw new \InvalidArgumentException('DeliveryRoute lane must not be empty.');
+        if (!\is_string($this->policy->value) || $this->policy->value === '') {
+            throw new \InvalidArgumentException(
+                'DeliveryRoute policy ' . $this->policy::class . '::' . $this->policy->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->policy->value) . '.',
+            );
         }
+    }
+
+    /** Stable queue discriminator used only at persistence/runtime boundaries. */
+    public function profileValue(): string
+    {
+        return $this->profile->value;
     }
 }
 
@@ -56,6 +59,70 @@ final readonly class DeliveryRoutes
     /** @param array<string, DeliveryRoute> $routes Binding ID to route. */
     public function __construct(private array $routes) {}
 
+    /**
+     * Builds the complete route map from the exact methods in a compiled registry.
+     *
+     * @throws InvalidMessageBusConfiguration when a loaded binding has no compiled
+     *         route or contains a route for a synchronous role
+     */
+    public static function fromRegistry(CompiledRegistry $registry): self
+    {
+        $routes = [];
+        $diagnostics = [];
+
+        foreach ($registry->bindings() as $bindings) {
+            foreach ($bindings as $binding) {
+                $methodSymbol = $binding->handlerClass . '::' . $binding->method;
+
+                if ($binding->role === MessageRole::Query || $binding->role === MessageRole::Request) {
+                    if ($binding->deliveryRoute instanceof DeliveryRoute) {
+                        $diagnostics[] = RegistryDiagnosticFactory::error(
+                            'MBC011',
+                            'A Query or Request binding contains a delivery route that synchronous dispatch will not use.',
+                            $binding->id,
+                            'no compiled delivery route for ' . $binding->role->value . ' handler ' . $methodSymbol,
+                            'compiled durable route profile=' . self::reference($binding->deliveryRoute->profile)
+                                . ', policy=' . self::reference($binding->deliveryRoute->policy),
+                            subjectKind: 'target',
+                        );
+                    }
+
+                    continue;
+                }
+
+                if ($binding->role === MessageRole::Command
+                    && !$binding->deliveryRoute instanceof DeliveryRoute) {
+                    $diagnostics[] = RegistryDiagnosticFactory::error(
+                        'MBC009',
+                        'A Command binding has no compiled durable delivery route.',
+                        $binding->id,
+                        'one compiled durable route from #[Delivery] on Command handler ' . $methodSymbol,
+                        'the compiled binding contains no delivery route; rebuild the registry artifact',
+                        subjectKind: 'target',
+                    );
+
+                    continue;
+                }
+                if ($binding->deliveryRoute instanceof DeliveryRoute) {
+                    $routes[$binding->id] = $binding->deliveryRoute;
+                }
+            }
+        }
+
+        if ($diagnostics !== []) {
+            throw new InvalidMessageBusConfiguration(
+                'MessageBus delivery route discovery failed with ' . \count($diagnostics) . ' error(s): '
+                    . implode(' | ', array_map(
+                        static fn(RegistryDiagnostic $diagnostic): string => $diagnostic->message,
+                        $diagnostics,
+                    )),
+                $diagnostics,
+            );
+        }
+
+        return new self($routes);
+    }
+
     public function route(HandlerBinding $binding): DeliveryRoute
     {
         return $this->routes[$binding->id]
@@ -65,6 +132,11 @@ final readonly class DeliveryRoutes
     public function has(HandlerBinding $binding): bool
     {
         return isset($this->routes[$binding->id]);
+    }
+
+    private static function reference(\BackedEnum $id): string
+    {
+        return $id::class . '::' . $id->name . ' ("' . $id->value . '")';
     }
 }
 
@@ -80,6 +152,7 @@ final readonly class RuntimeConfigurationRule implements RegistryValidationRule
     public function __construct(
         private DeliveryRoutes $routes,
         private DeliveryPolicies $policies,
+        private WorkerProfiles $profiles,
         private ?IdempotencyRuntime $idempotency = null,
     ) {}
 
@@ -98,47 +171,52 @@ final readonly class RuntimeConfigurationRule implements RegistryValidationRule
                             'An inline Query or Request target has a DeliveryRoute that runtime dispatch will not use.',
                             $binding->id,
                             expected: 'no DeliveryRoute for a ' . $binding->role->value . ' target',
-                            actual: 'route mode=' . $route->mode->value
-                                . ', policy=' . $route->policy
-                                . ', lane=' . $route->lane,
+                            actual: 'durable route profile=' . $this->reference($route->profile)
+                                . ', policy=' . $this->reference($route->policy),
                         );
                     }
 
                     continue;
                 }
-                if (!$this->routes->has($binding)) {
+                if ($binding->role === MessageRole::Command && !$this->routes->has($binding)) {
                     $diagnostics[] = $this->error(
                         'MBC002',
-                        'A Command or Event target has no configured DeliveryRoute.',
+                        'A Command target has no configured durable DeliveryRoute.',
                         $binding->id,
-                        expected: 'one DeliveryRoute for this ' . $binding->role->value . ' target',
+                        expected: 'one durable DeliveryRoute for this command target',
                         actual: 'no route is configured',
                     );
 
                     continue;
                 }
-                $route = $this->routes->route($binding);
-                if ($binding->role === MessageRole::Command && $route->mode !== DeliveryMode::Durable) {
-                    $diagnostics[] = $this->error(
-                        'MBC003',
-                        'A Command target is configured with a non-durable delivery mode.',
-                        $binding->id,
-                        expected: 'route mode=' . DeliveryMode::Durable->value,
-                        actual: 'route mode=' . $route->mode->value,
-                    );
-
+                if (!$this->routes->has($binding)) {
                     continue;
                 }
-                if ($route->mode !== DeliveryMode::Durable) {
-                    continue;
+                $route = $this->routes->route($binding);
+                if (!$this->profiles->has($route->profile)) {
+                    $diagnostics[] = $this->error(
+                        'MBC013',
+                        'A durable route references a worker profile that is not registered.',
+                        $binding->id,
+                        expected: 'profile ' . $this->reference($route->profile)
+                            . ' registered in WorkerProfiles',
+                        actual: 'profile is not registered; available profiles: '
+                            . ($this->profiles->references() === []
+                                ? 'none'
+                                : implode(', ', $this->profiles->references())),
+                    );
                 }
                 if (!$this->policies->has($route->policy)) {
                     $diagnostics[] = $this->error(
                         'MBC004',
                         'A durable route references a DeliveryPolicy that is not registered.',
                         $binding->id,
-                        expected: 'a registered DeliveryPolicy name',
-                        actual: 'policy "' . $route->policy . '" is not registered',
+                        expected: 'policy ' . $this->reference($route->policy)
+                            . ' registered in DeliveryPolicies',
+                        actual: 'policy is not registered; available policies: '
+                            . ($this->policies->references() === []
+                                ? 'none'
+                                : implode(', ', $this->policies->references())),
                     );
 
                     continue;
@@ -198,39 +276,18 @@ final readonly class RuntimeConfigurationRule implements RegistryValidationRule
         ?string $expected = null,
         ?string $actual = null,
     ): RegistryDiagnostic {
-        return new RegistryDiagnostic(
+        return RegistryDiagnosticFactory::error(
             $code,
-            DiagnosticSeverity::Error,
-            $this->detailedMessage($code, $message, $symbol, $expected, $actual),
+            $message,
             $symbol,
-            $code,
-            'target',
-            $expected,
-            $actual,
+            $expected ?? 'a valid runtime configuration',
+            $actual ?? 'runtime configuration is invalid',
+            subjectKind: 'target',
         );
     }
 
-    private function detailedMessage(
-        string $code,
-        string $summary,
-        string $symbol,
-        ?string $expected,
-        ?string $actual,
-    ): string {
-        $parts = [
-            '[' . $code . '] ' . $summary,
-            'Target: ' . $symbol,
-        ];
-        if ($expected !== null) {
-            $parts[] = 'Expected: ' . $expected;
-        }
-        if ($actual !== null) {
-            $parts[] = 'Actual: ' . $actual;
-        }
-
-        return implode(' ', array_map(
-            static fn(string $part): string => rtrim($part, ". \t\n\r\0\x0B") . '.',
-            $parts,
-        ));
+    private function reference(\BackedEnum $id): string
+    {
+        return $id::class . '::' . $id->name . ' ("' . $id->value . '")';
     }
 }

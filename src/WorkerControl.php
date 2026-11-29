@@ -95,7 +95,6 @@ final readonly class WorkerStatus
     public function __construct(
         public string $workerId,
         public string $profile,
-        public string $lane,
         public int $pid,
         public string $state,
         public int $activeAttempts,
@@ -293,7 +292,7 @@ final readonly class PostgresWorkerControl implements WorkerControlOperations
     public function statuses(WorkerStatusFilter $filter = new WorkerStatusFilter()): array
     {
         $sql = <<<'SQL'
-            SELECT wi.worker_instance_id, wi.profile, wi.lane, wi.host, wi.pid,
+            SELECT wi.worker_instance_id, wi.profile, wi.host, wi.pid,
                    wi.build_id, wi.registry_hash, wi.lifecycle, wi.capacity,
                    wi.applied_global_revision, wi.applied_profile_revision,
                    wi.started_at, wi.heartbeat_at, wi.stopped_at,
@@ -342,7 +341,6 @@ final readonly class PostgresWorkerControl implements WorkerControlOperations
             $statuses[] = new WorkerStatus(
                 $this->string($row, 'worker_instance_id'),
                 $this->string($row, 'profile'),
-                $this->string($row, 'lane'),
                 $this->integer($row, 'pid'),
                 $this->string($row, 'lifecycle'),
                 $activeAttempts,
@@ -397,7 +395,7 @@ final readonly class PostgresWorkerControl implements WorkerControlOperations
         $statement->execute([
             'worker_instance_id' => $status->workerId,
             'profile' => $status->profile,
-            'lane' => $status->lane,
+            'lane' => $status->profile,
             'host' => $status->host,
             'pid' => $status->pid,
             'build_id' => $status->buildId,

@@ -6,7 +6,10 @@ namespace Wolfcharaa\MessageBus\Registry;
 
 use Wolfcharaa\MessageBus\Context\MessageContext;
 use Wolfcharaa\MessageBus\Contract\Message;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
+use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
 
 /**
  *  Self-hashed portable compiled-registry artifact.
@@ -15,7 +18,7 @@ use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
  */
 final readonly class RegistryArtifact
 {
-    private const int SCHEMA = 1;
+    private const int SCHEMA = 2;
 
     /** @param list<array<string, bool|int|string|list<string>|null>> $bindings */
     public function __construct(
@@ -48,6 +51,16 @@ final readonly class RegistryArtifact
                     'context_class' => $binding->contextClass,
                     'subscription_id' => $binding->subscriptionId,
                     'middleware' => $binding->middleware,
+                    'delivery_profile_class' => $binding->deliveryRoute === null
+                        ? null
+                        : $binding->deliveryRoute->profile::class,
+                    'delivery_profile_case' => $binding->deliveryRoute?->profile->name,
+                    'delivery_profile_value' => $binding->deliveryRoute?->profile->value,
+                    'delivery_policy_class' => $binding->deliveryRoute === null
+                        ? null
+                        : $binding->deliveryRoute->policy::class,
+                    'delivery_policy_case' => $binding->deliveryRoute?->policy->name,
+                    'delivery_policy_value' => $binding->deliveryRoute?->policy->value,
                 ];
             }
         }
@@ -135,6 +148,13 @@ final readonly class RegistryArtifact
                     . '" must be an autoloadable class.',
                 );
             }
+            $handlerMethod = self::string($row, 'handler_method');
+            if (!method_exists($handlerClass, $handlerMethod)) {
+                throw new \UnexpectedValueException(
+                    'Compiled registry binding #' . $bindingIndex . ' handler_method "' . $handlerMethod
+                    . '" must exist on handler_class "' . $handlerClass . '".',
+                );
+            }
             if ($contextClass !== null && !is_a($contextClass, MessageContext::class, true)) {
                 throw new \UnexpectedValueException(
                     'Compiled registry binding #' . $bindingIndex . ' context_class "' . $contextClass
@@ -161,15 +181,38 @@ final readonly class RegistryArtifact
                 }
                 $validatedMiddleware[] = $middlewareClass;
             }
+            $deliveryProfile = $this->enumId($row, 'delivery_profile', WorkerProfileId::class, $bindingIndex);
+            $deliveryPolicy = $this->enumId($row, 'delivery_policy', DeliveryPolicyId::class, $bindingIndex);
+            $deliveryRoute = null;
+            if ($deliveryProfile instanceof \BackedEnum || $deliveryPolicy instanceof \BackedEnum) {
+                if (!$deliveryProfile instanceof WorkerProfileId || !$deliveryPolicy instanceof DeliveryPolicyId) {
+                    throw new \UnexpectedValueException(
+                        'Compiled registry binding #' . $bindingIndex
+                        . ' delivery route must contain both a worker profile enum and a delivery policy enum.',
+                    );
+                }
+
+                try {
+                    $deliveryRoute = new DeliveryRoute($deliveryProfile, $deliveryPolicy);
+                } catch (\InvalidArgumentException $failure) {
+                    throw new \UnexpectedValueException(
+                        'Compiled registry binding #' . $bindingIndex
+                        . ' delivery route is invalid: ' . $failure->getMessage(),
+                        0,
+                        $failure,
+                    );
+                }
+            }
             $bindings[$messageClass][] = new HandlerBinding(
                 self::string($row, 'id'),
                 $messageClass,
                 $role,
                 $handlerClass,
-                self::string($row, 'handler_method'),
+                $handlerMethod,
                 $contextClass,
                 self::nullableString($row, 'subscription_id'),
                 $validatedMiddleware,
+                $deliveryRoute,
             );
         }
 
@@ -217,6 +260,59 @@ final readonly class RegistryArtifact
         }
 
         return $value;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param class-string<\BackedEnum> $contract
+     */
+    private function enumId(
+        array $row,
+        string $prefix,
+        string $contract,
+        int $bindingIndex,
+    ): ?\BackedEnum {
+        $class = self::nullableString($row, $prefix . '_class');
+        $case = self::nullableString($row, $prefix . '_case');
+        $value = self::nullableString($row, $prefix . '_value');
+        if ($class === null && $case === null && $value === null) {
+            return null;
+        }
+        if ($class === null || $case === null || $value === null) {
+            throw new \UnexpectedValueException(
+                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix
+                . ' must contain class, case, and string value together.',
+            );
+        }
+        if (!enum_exists($class) || !is_a($class, $contract, true)) {
+            throw new \UnexpectedValueException(
+                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . '_class "' . $class
+                . '" must be an autoloadable enum implementing ' . $contract . '.',
+            );
+        }
+        $constant = $class . '::' . $case;
+        if (!\defined($constant)) {
+            throw new \UnexpectedValueException(
+                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . '_case "' . $case
+                . '" does not exist on enum ' . $class . '.',
+            );
+        }
+        $id = \constant($constant);
+        if (!$id instanceof $contract || !\is_string($id->value) || $id->value === '') {
+            throw new \UnexpectedValueException(
+                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . ' ' . $constant
+                . ' must be backed by a non-empty string.',
+            );
+        }
+        if ($id->value !== $value) {
+            throw new \UnexpectedValueException(
+                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . ' ' . $constant
+                . ' has backed value "' . $id->value . '" but artifact stores "' . $value
+                . '"; rebuild the registry artifact.',
+            );
+        }
+
+        return $id;
     }
 
     /**

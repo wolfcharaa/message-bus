@@ -9,6 +9,7 @@ use Psr\Clock\ClockInterface;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
 use Wolfcharaa\MessageBus\Adapter\Postgres\SchemaManifest;
 use Wolfcharaa\MessageBus\Adapter\Postgres\SchemaMigration;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
@@ -56,12 +57,12 @@ use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 use Wolfcharaa\MessageBus\Worker\WorkerIteration;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 final class CoreRuntimeTest extends TestCase
 {
@@ -100,7 +101,7 @@ final class CoreRuntimeTest extends TestCase
             $runtime->services,
             $runtime->bus,
         );
-        $result = $worker->runOnce(new WorkerProfile('mail', 'default'), 'worker:one');
+        $result = $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:one');
 
         self::assertSame(WorkerIteration::Succeeded, $result);
         self::assertSame(1, $handler->calls);
@@ -139,9 +140,7 @@ final class CoreRuntimeTest extends TestCase
         $bus = new DefaultMessageBus(
             $registry,
             new FailingHandlerResolver($containerFailure),
-            new DeliveryRoutes([
-                'projection.user-registered' => new DeliveryRoute(DeliveryMode::Inline),
-            ]),
+            new DeliveryRoutes([]),
         );
 
         try {
@@ -204,7 +203,7 @@ final class CoreRuntimeTest extends TestCase
         );
 
         try {
-            $worker->runOnce(new WorkerProfile('resolver-failure', 'default'), 'worker:resolver-failure');
+            $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:resolver-failure');
             self::fail('Container resolution failure was not exposed.');
         } catch (DependencyContainerFailure $failure) {
             self::assertSame($containerFailure, $failure);
@@ -233,7 +232,7 @@ final class CoreRuntimeTest extends TestCase
         );
 
         try {
-            $worker->runOnce(new WorkerProfile('settlement-failure', 'default'), 'worker:settlement-failure');
+            $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:settlement-failure');
             self::fail('Settlement failure did not expose both causes.');
         } catch (DeliverySettlementFailed $failure) {
             self::assertSame($deliveryId, $failure->deliveryId);
@@ -260,7 +259,7 @@ final class CoreRuntimeTest extends TestCase
 
         $replay = $runtime->backend->replay(
             $deliveryId,
-            new DeliveryPolicy('manual', maxAttempts: 1),
+            new DeliveryPolicy(TestDeliveryPolicy::Manual, maxAttempts: 1),
             new ControlActor('operator-1', 'approved retry'),
         );
         self::assertNotSame($deliveryId->value, $replay->newDeliveryId->value);
@@ -361,9 +360,10 @@ final class CoreRuntimeTest extends TestCase
         )->requireRegistry();
         $services = new HandlerServices(array_combine($handlerClasses, $handlers));
         $routes = new DeliveryRoutes([
-            RegisterUser::class => new DeliveryRoute(DeliveryMode::Durable),
-            'audit.user-registered' => new DeliveryRoute(DeliveryMode::Inline),
-            'projection.user-registered' => new DeliveryRoute(DeliveryMode::Inline),
+            RegisterUser::class => new DeliveryRoute(
+                TestWorkerProfile::Default,
+                TestDeliveryPolicy::Default,
+            ),
         ]);
         $codecs = new MessageCodecs(
             [RegisterUser::class => new JsonMessageCodec(RegisterUser::class)],
@@ -381,7 +381,8 @@ final class CoreRuntimeTest extends TestCase
             durable: new DurableRuntime(
                 $backend,
                 $codecs,
-                new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             ),
             clock: $clock,
             identities: $identities,
@@ -459,6 +460,7 @@ final class RegisterUserHandler
     public int $calls = 0;
 
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(RegisterUser $command): void
     {
         ++$this->calls;
@@ -518,9 +520,9 @@ final readonly class FailingSettlementBackend implements DurableDeliveryBackend
         return $this->backend->accept($delivery);
     }
 
-    public function claim(string $lane, string $workerId): ?ClaimedDelivery
+    public function claim(string $profile, string $workerId): ?ClaimedDelivery
     {
-        return $this->backend->claim($lane, $workerId);
+        return $this->backend->claim($profile, $workerId);
     }
 
     public function heartbeat(ClaimedDelivery $claim): bool

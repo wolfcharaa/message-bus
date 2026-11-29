@@ -7,6 +7,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
@@ -23,7 +24,6 @@ use Wolfcharaa\MessageBus\Receipt\CommandReceipt;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Worker\ChildRuntimeBuilder;
@@ -33,6 +33,7 @@ use Wolfcharaa\MessageBus\Worker\PcntlWorkerSupervisor;
 use Wolfcharaa\MessageBus\Worker\ResettingChildExecutionFactory;
 use Wolfcharaa\MessageBus\Worker\WorkerProcessSystem;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 #[Group('process')]
 final class PcntlWorkerSupervisorTest extends TestCase
@@ -64,12 +65,16 @@ final class PcntlWorkerSupervisorTest extends TestCase
                 $registry,
                 $services,
                 new DeliveryRoutes([
-                    ProcessCommand::class => new DeliveryRoute(DeliveryMode::Durable),
+                    ProcessCommand::class => new DeliveryRoute(
+                        TestWorkerProfile::Default,
+                        TestDeliveryPolicy::Default,
+                    ),
                 ]),
                 durable: new DurableRuntime(
                     $backend,
                     $codecs,
-                    new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                    new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                    new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
                 ),
             );
             self::assertInstanceOf(CommandReceipt::class, $bus->dispatch(new ProcessCommand('one')));
@@ -84,7 +89,7 @@ final class PcntlWorkerSupervisorTest extends TestCase
             );
             $deadline = microtime(true) + 5.0;
             $supervisor->run(
-                new WorkerProfile('process', 'default', pollMicroseconds: 10_000),
+                new WorkerProfile(TestWorkerProfile::Default, pollMicroseconds: 10_000),
                 static fn(): bool => is_file($marker) || microtime(true) >= $deadline,
             );
 
@@ -119,12 +124,16 @@ final class PcntlWorkerSupervisorTest extends TestCase
             $registry,
             $services,
             new DeliveryRoutes([
-                ProcessCommand::class => new DeliveryRoute(DeliveryMode::Durable),
+                ProcessCommand::class => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                ),
             ]),
             durable: new DurableRuntime(
                 $backend,
                 $codecs,
-                new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             ),
         );
         $receipt = $bus->dispatch(new ProcessCommand('fork-failure'));
@@ -141,7 +150,7 @@ final class PcntlWorkerSupervisorTest extends TestCase
             ),
             process: new ForkFailureProcessSystem(),
         );
-        $supervisor->run(new WorkerProfile('fork-failure', 'default', stopWhenEmpty: true));
+        $supervisor->run(new WorkerProfile(TestWorkerProfile::Default, stopWhenEmpty: true));
 
         self::assertSame(DeliveryState::Failed, $backend->status($deliveryId)?->state);
         self::assertFileDoesNotExist($marker);
@@ -236,6 +245,7 @@ final readonly class ProcessCommandHandler
     public function __construct(private string $marker) {}
 
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(ProcessCommand $command): void
     {
         file_put_contents($this->marker, 'handled:' . $command->value);

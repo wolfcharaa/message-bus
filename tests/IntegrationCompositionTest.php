@@ -13,6 +13,7 @@ use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresSchemaManager;
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresWorkerControl;
 use Wolfcharaa\MessageBus\Adapter\Psr\Container\PsrContainerHandlerServiceResolver;
 use Wolfcharaa\MessageBus\Adapter\Symfony\Console;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
@@ -22,14 +23,16 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
+use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\HandlerServices;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
+use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 final class IntegrationCompositionTest extends TestCase
 {
@@ -165,11 +168,8 @@ final class IntegrationCompositionTest extends TestCase
                 CompositionJsonHandler::class => $handler,
                 CompositionNativeHandler::class => new CompositionNativeHandler(),
             ]),
-            routes: new DeliveryRoutes([
-                'command.composition-json' => new DeliveryRoute(DeliveryMode::Durable),
-                'command.composition-native' => new DeliveryRoute(DeliveryMode::Durable),
-            ]),
-            policies: new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+            policies: new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+            profiles: new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             schema: 'message_bus_test',
         );
 
@@ -180,6 +180,62 @@ final class IntegrationCompositionTest extends TestCase
         self::assertInstanceOf(DeliveryMaintenance::class, $runtime->deliveryMaintenance);
         self::assertInstanceOf(PostgresWorkerControl::class, $runtime->workerControl);
         self::assertTrue($runtime->codecs->canEncode(CompositionJsonCommand::class));
+        self::assertSame($runtime->registry->fingerprint, $this->registry()->fingerprint);
+        $binding = $runtime->registry->handlersFor(new CompositionJsonCommand('route'))[0];
+        self::assertSame(TestWorkerProfile::Default, $runtime->routes->route($binding)->profile);
+    }
+
+    public function testPostgresRuntimeAllowsAnExplicitRouteOverride(): void
+    {
+        $pdo = self::createStub(\PDO::class);
+        $pdo->method('setAttribute')->willReturn(true);
+        $routes = new DeliveryRoutes([
+            'command.composition-json' => new DeliveryRoute(
+                TestWorkerProfile::Priority,
+                TestDeliveryPolicy::Override,
+            ),
+            'command.composition-native' => new DeliveryRoute(
+                TestWorkerProfile::Priority,
+                TestDeliveryPolicy::Override,
+            ),
+        ]);
+        $runtime = PostgresRuntime::create(
+            pdo: $pdo,
+            registry: $this->registry(),
+            handlers: new HandlerServices([
+                CompositionJsonHandler::class => new CompositionJsonHandler(),
+                CompositionNativeHandler::class => new CompositionNativeHandler(),
+            ]),
+            policies: new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Override)]),
+            profiles: new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Priority)]),
+            routes: $routes,
+        );
+
+        self::assertSame($routes, $runtime->routes);
+        $binding = $runtime->registry->handlersFor(new CompositionJsonCommand('override'))[0];
+        self::assertSame(TestDeliveryPolicy::Override, $runtime->routes->route($binding)->policy);
+        self::assertSame(TestWorkerProfile::Priority, $runtime->routes->route($binding)->profile);
+    }
+
+    public function testPostgresRuntimeRejectsAnAttributeRouteWithUnknownPolicy(): void
+    {
+        $pdo = self::createStub(\PDO::class);
+
+        try {
+            PostgresRuntime::create(
+                pdo: $pdo,
+                registry: $this->registry(),
+                handlers: new HandlerServices([]),
+                policies: new DeliveryPolicies([]),
+                profiles: new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
+            );
+            self::fail('Runtime accepted an attribute route with an unknown policy.');
+        } catch (InvalidMessageBusConfiguration $failure) {
+            self::assertSame(['MBC004', 'MBC004'], array_column($failure->diagnostics, 'code'));
+            self::assertStringContainsString('command.composition-json', $failure->getMessage());
+            self::assertStringContainsString('command.composition-native', $failure->getMessage());
+            self::assertStringContainsString('policy is not registered; available policies: none', $failure->getMessage());
+        }
     }
 
     public function testConsoleCommandsCanBeRegisteredInAnExistingHostApplication(): void
@@ -222,6 +278,7 @@ final readonly class CompositionJsonCommand implements Command
 final class CompositionJsonHandler
 {
     #[Handler(bindingId: 'command.composition-json')]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(CompositionJsonCommand $command): void {}
 }
 
@@ -240,6 +297,7 @@ final readonly class CompositionNativeCommand implements Command
 final class CompositionNativeHandler
 {
     #[Handler(bindingId: 'command.composition-native')]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(CompositionNativeCommand $command): void {}
 }
 
@@ -250,5 +308,6 @@ final readonly class CompositionCustomCommand implements Command {}
 final class CompositionCustomHandler
 {
     #[Handler(bindingId: 'command.composition-custom')]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(CompositionCustomCommand $command): void {}
 }

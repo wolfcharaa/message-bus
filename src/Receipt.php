@@ -17,7 +17,6 @@ enum PublicationOutcome: string
     case Completed = 'completed';
     case Staged = 'staged';
     case Accepted = 'accepted';
-    case TestInlineCompleted = 'test_inline_completed';
     case Failed = 'failed';
 }
 

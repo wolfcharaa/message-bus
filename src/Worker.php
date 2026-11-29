@@ -76,15 +76,28 @@ enum WorkerIteration: string
 }
 
 /**
- *  Complete worker lane and process policy.
+ * Application-owned identifier for one worker pool and durable queue.
+ *
+ * Implement this interface on a string-backed enum. Its backed value is the
+ * queue discriminator stored with deliveries and used by backend claims.
+ *
+ * @api spi
+ */
+interface WorkerProfileId extends \BackedEnum {}
+
+/**
+ * Complete worker-pool identity and process policy.
+ *
+ * The profile ID is the single public identity for both the worker pool and
+ * its durable queue. Run multiple processes with the same ID to scale one
+ * logical pool; declare another enum case for an isolated queue.
  *
  * @api application
  */
 final readonly class WorkerProfile
 {
     public function __construct(
-        public string $name,
-        public string $lane,
+        public WorkerProfileId $id,
         public int $parallelism = 1,
         public int $pollMicroseconds = 100_000,
         public int $heartbeatMicroseconds = 1_000_000,
@@ -95,11 +108,11 @@ final readonly class WorkerProfile
         public int $maxMemoryBytes = 0,
         public bool $stopWhenEmpty = false,
     ) {
-        if ($this->name === '') {
-            throw new \InvalidArgumentException('WorkerProfile name must not be empty.');
-        }
-        if ($this->lane === '') {
-            throw new \InvalidArgumentException('WorkerProfile lane must not be empty.');
+        if (!\is_string($this->id->value) || $this->id->value === '') {
+            throw new \InvalidArgumentException(
+                'WorkerProfile id ' . $this->id::class . '::' . $this->id->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->id->value) . '.',
+            );
         }
         if ($this->parallelism < 1) {
             throw new \InvalidArgumentException('WorkerProfile parallelism must be at least 1.');
@@ -125,6 +138,98 @@ final readonly class WorkerProfile
         if ($this->maxMemoryBytes < 0) {
             throw new \InvalidArgumentException('WorkerProfile maxMemoryBytes must not be negative.');
         }
+    }
+
+    /** Stable profile and queue discriminator used at process/backend boundaries. */
+    public function value(): string
+    {
+        return $this->id->value;
+    }
+}
+
+/**
+ * Complete immutable worker topology keyed by exact application enum cases.
+ *
+ * Exact enum IDs must be unique, and backed string values must also be unique
+ * because the backend persists that value as the queue discriminator.
+ *
+ * @api application
+ */
+final readonly class WorkerProfiles
+{
+    /** @var array<string, WorkerProfile> */
+    private array $profiles;
+
+    /** @param iterable<WorkerProfile> $profiles */
+    public function __construct(iterable $profiles)
+    {
+        $indexed = [];
+        $values = [];
+        foreach ($profiles as $profile) {
+            $key = self::key($profile->id);
+            $value = $this->value($profile->id);
+            if (isset($indexed[$key])) {
+                throw new \InvalidArgumentException('Duplicate WorkerProfile id ' . self::reference($profile->id) . '.');
+            }
+            if (isset($values[$value])) {
+                throw new \InvalidArgumentException(
+                    'WorkerProfile backed value "' . $value . '" is shared by '
+                    . $values[$value] . ' and ' . self::reference($profile->id)
+                    . '; every durable queue discriminator must be unique.',
+                );
+            }
+            $indexed[$key] = $profile;
+            $values[$value] = self::reference($profile->id);
+        }
+        $this->profiles = $indexed;
+    }
+
+    public function get(WorkerProfileId $id): WorkerProfile
+    {
+        return $this->profiles[self::key($id)]
+            ?? throw new \LogicException(
+                'Unknown worker profile ' . self::reference($id) . '; registered profiles: '
+                . ($this->references() === [] ? 'none' : implode(', ', $this->references())) . '.',
+            );
+    }
+
+    public function has(WorkerProfileId $id): bool
+    {
+        return isset($this->profiles[self::key($id)]);
+    }
+
+    /** @return list<string> */
+    public function references(): array
+    {
+        $references = array_map(
+            static fn(WorkerProfile $profile): string => self::reference($profile->id),
+            array_values($this->profiles),
+        );
+        sort($references, SORT_STRING);
+
+        return $references;
+    }
+
+    private static function key(WorkerProfileId $id): string
+    {
+        return $id::class . '::' . $id->name;
+    }
+
+    private function value(WorkerProfileId $id): string
+    {
+        if (!\is_string($id->value) || $id->value === '') {
+            throw new \InvalidArgumentException(
+                'WorkerProfile id ' . self::key($id) . ' must be backed by a non-empty string; got '
+                . get_debug_type($id->value) . '.',
+            );
+        }
+
+        return $id->value;
+    }
+
+    private static function reference(WorkerProfileId $id): string
+    {
+        return self::key($id) . ' ("' . $id->value . '")';
     }
 }
 
@@ -303,7 +408,7 @@ final readonly class DeliveryWorkerRuntime
 
     public function claim(WorkerProfile $profile, string $workerId): ?ClaimedDelivery
     {
-        return $this->backend->claim($profile->lane, $workerId);
+        return $this->backend->claim($profile->value(), $workerId);
     }
 
     public function heartbeat(ClaimedDelivery $claim): bool
@@ -316,7 +421,7 @@ final readonly class DeliveryWorkerRuntime
         $claim = $this->claim($profile, $workerId);
 
         return $claim instanceof ClaimedDelivery
-            ? $this->execute($claim, workerId: $workerId, profile: $profile->name)
+            ? $this->execute($claim, workerId: $workerId, profile: $profile->value())
             : WorkerIteration::Idle;
     }
 
@@ -342,7 +447,7 @@ final readonly class DeliveryWorkerRuntime
             $claim->delivery->payload->messageName,
             $claim->delivery->targetId,
             workerId: $workerId,
-            route: $claim->delivery->lane,
+            route: $claim->delivery->profile,
             profile: $profile,
             attemptNumber: $claim->attempt->number,
         ));
@@ -422,7 +527,7 @@ final readonly class DeliveryWorkerRuntime
                 $claim->delivery->payload->messageName,
                 $claim->delivery->targetId,
                 workerId: $workerId,
-                route: $claim->delivery->lane,
+                route: $claim->delivery->profile,
                 profile: $profile,
                 attemptNumber: $claim->attempt->number,
                 durationMicroseconds: $this->durationMicroseconds($started),
@@ -562,7 +667,7 @@ final readonly class DeliveryWorkerRuntime
             $claim->delivery->payload->messageName,
             $claim->delivery->targetId,
             workerId: $workerId,
-            route: $claim->delivery->lane,
+            route: $claim->delivery->profile,
             profile: $profile,
             attemptNumber: $claim->attempt->number,
             durationMicroseconds: $this->durationMicroseconds($started),
@@ -624,7 +729,7 @@ final class PcntlWorkerSupervisor
 
         /** @var array<int, array{claim: ClaimedDelivery, heartbeat: float, started: float, term_sent: float|null}> $children */
         $children = [];
-        $workerId = $profile->name . ':' . $this->process->currentPid();
+        $workerId = $profile->value() . ':' . $this->process->currentPid();
         $startedAt = new \DateTimeImmutable();
         $startedMonotonic = $this->process->monotonicTime();
         $handledAttempts = 0;
@@ -679,7 +784,7 @@ final class PcntlWorkerSupervisor
                             $claim,
                             $this->process->currentPid(),
                             $workerId,
-                            $profile->name,
+                            $profile->value(),
                         );
                         $exitCode = $result === WorkerIteration::Succeeded ? 0 : 1;
                     } catch (\Throwable $failure) {
@@ -761,8 +866,7 @@ final class PcntlWorkerSupervisor
         $reportedAt = new \DateTimeImmutable();
         $this->control?->report(new WorkerStatus(
             $workerId,
-            $profile->name,
-            $profile->lane,
+            $profile->value(),
             $this->process->currentPid(),
             $state,
             $activeAttempts,
@@ -785,7 +889,7 @@ final class PcntlWorkerSupervisor
             return [false, 0, 0];
         }
         $global = $this->control->state(WorkerControlScope::global());
-        $profileState = $this->control->state(WorkerControlScope::profile($profile->name));
+        $profileState = $this->control->state(WorkerControlScope::profile($profile->value()));
 
         return [
             $global->desiredState === WorkerDesiredState::Paused

@@ -1,6 +1,6 @@
 ---
 doc_id: migration.v6-to-v7
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Миграция v6 → v7
@@ -10,6 +10,24 @@ V7 — intentional breaking redesign без shims для Envelope, Flow, executi
 - Сначала классифицируйте каждый message как Query, Request, Command либо Event и перенесите handlers на method `#[Handler]`.
 
 - Замените runtime discovery на compiled artifact, public dispatch/publish paths — на единый `dispatch()`.
+
+- Объявите application string-backed enums, реализующие `WorkerProfileId` и
+  `DeliveryPolicyId`. Поместите `#[Delivery(AppProfile::Default,
+  AppPolicy::Default)]` на точный Command handler method и на каждую Event
+  subscription, которая должна быть durable. Event без attribute остаётся
+  inline; Query и Request не должны объявлять его. Зарегистрируйте те же exact
+  cases в `WorkerProfiles` и `DeliveryPolicies`.
+
+- Compiler включает enum class/case/value references в fingerprint и artifact;
+  explicit `DeliveryRoutes` используйте только для tests либо осознанного
+  полного override. Все предыдущие beta artifacts нужно пересобрать: требуется
+  schema 2. Изменение backed value worker profile согласуйте с retained queue
+  data, а переименование/value policy enum — с retained policy snapshots.
+
+- Сопоставляйте v6 targets через typed
+  `V6TargetMigration(profile: ..., policy: ...)`. Отдельных public lane и
+  delivery mode больше нет: profile идентифицирует durable queue и worker pool,
+  policy выбирает retry, idempotency, timing и policy middleware behavior.
 
 - Замените v6 flow/binding interceptors на global `HandlerMiddlewares`,
   `DeliveryPolicy(middleware: [...])` и локальные

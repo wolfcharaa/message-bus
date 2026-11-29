@@ -40,7 +40,6 @@ use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration;
@@ -110,14 +109,12 @@ final class ErrorContextTest extends TestCase
         $failure = $this->failure(static fn(): DefaultMessageBus => new DefaultMessageBus(
             $registry,
             $handlers,
-            new DeliveryRoutes([
-                'command.error-context' => new DeliveryRoute(DeliveryMode::Inline),
-            ]),
+            new DeliveryRoutes([]),
         ));
         self::assertInstanceOf(\InvalidArgumentException::class, $failure);
         self::assertSame(
             'Command binding "command.error-context" for message ' . ErrorContextCommand::class
-            . ' requires route mode durable; got inline.',
+            . ' requires one durable #[Delivery] route.',
             $failure->getMessage(),
         );
 
@@ -125,7 +122,10 @@ final class ErrorContextTest extends TestCase
             $registry,
             $handlers,
             new DeliveryRoutes([
-                'command.error-context' => new DeliveryRoute(DeliveryMode::Durable),
+                'command.error-context' => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                ),
             ]),
         ));
         self::assertInstanceOf(\InvalidArgumentException::class, $failure);
@@ -267,7 +267,7 @@ final class ErrorContextTest extends TestCase
         $clock = new ErrorContextClock();
         $backend = new InMemoryDeliveryBackend($clock);
         $actor = new ControlActor('tester', 'verify replay diagnostics');
-        $duplicate = $this->draft('delivery:error-duplicate', new DeliveryPolicy('default'));
+        $duplicate = $this->draft('delivery:error-duplicate', new DeliveryPolicy(TestDeliveryPolicy::Default));
         $backend->accept($duplicate);
 
         $failure = $this->failure(static fn(): DeliveryAcceptance => $backend->accept($duplicate));
@@ -278,7 +278,7 @@ final class ErrorContextTest extends TestCase
         $missingId = new DeliveryId('delivery:error-missing');
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $missingId,
-            new DeliveryPolicy('replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::Replay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -288,14 +288,14 @@ final class ErrorContextTest extends TestCase
         );
 
         $backend = new InMemoryDeliveryBackend($clock);
-        $succeeded = $this->draft('delivery:error-succeeded', new DeliveryPolicy('default'));
+        $succeeded = $this->draft('delivery:error-succeeded', new DeliveryPolicy(TestDeliveryPolicy::Default));
         $backend->accept($succeeded);
         $claim = $backend->claim('default', 'worker:error-context');
         self::assertNotNull($claim);
         self::assertTrue($backend->succeed($claim));
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $succeeded->deliveryId,
-            new DeliveryPolicy('replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::Replay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -316,11 +316,11 @@ final class ErrorContextTest extends TestCase
             $backend,
             $clock,
             'delivery:error-outcome-unknown',
-            new DeliveryPolicy('source', leaseSeconds: 1, replayWindowSeconds: 3_600),
+            new DeliveryPolicy(TestDeliveryPolicy::Source, leaseSeconds: 1, replayWindowSeconds: 3_600),
         );
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $unsafe,
-            new DeliveryPolicy('non-idempotent-replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::NonIdempotentReplay),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -336,11 +336,11 @@ final class ErrorContextTest extends TestCase
             $backend,
             $clock,
             'delivery:error-expired-window',
-            new DeliveryPolicy('source', leaseSeconds: 1, idempotent: true, replayWindowSeconds: 1),
+            new DeliveryPolicy(TestDeliveryPolicy::Source, leaseSeconds: 1, idempotent: true, replayWindowSeconds: 1),
         );
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $expired,
-            new DeliveryPolicy('safe-replay', idempotent: true),
+            new DeliveryPolicy(TestDeliveryPolicy::SafeReplay, idempotent: true),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -355,7 +355,7 @@ final class ErrorContextTest extends TestCase
             $backend,
             $clock,
             'delivery:error-missing-timestamp',
-            new DeliveryPolicy('source', leaseSeconds: 1, idempotent: true, replayWindowSeconds: 3_600),
+            new DeliveryPolicy(TestDeliveryPolicy::Source, leaseSeconds: 1, idempotent: true, replayWindowSeconds: 3_600),
         );
         $acceptedAtProperty = new \ReflectionProperty($backend, 'acceptedAt');
         /** @var array<string, \DateTimeImmutable> $acceptedAt */
@@ -365,7 +365,7 @@ final class ErrorContextTest extends TestCase
 
         $failure = $this->failure(static fn(): ReplayReceipt => $backend->replay(
             $missingTimestamp,
-            new DeliveryPolicy('safe-replay', idempotent: true),
+            new DeliveryPolicy(TestDeliveryPolicy::SafeReplay, idempotent: true),
             $actor,
         ));
         self::assertInstanceOf(\LogicException::class, $failure);
@@ -448,31 +448,31 @@ final class ErrorContextTest extends TestCase
                 'WorkerControlScope profile must match [a-z0-9][a-z0-9._-]{1,63}.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'running', 0, $now, $now, capacity: 0),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'running', 0, $now, $now, capacity: 0),
                 'WorkerStatus capacity must be at least 1.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'running', -1, $now, $now),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'running', -1, $now, $now),
                 'WorkerStatus activeAttempts must not be negative.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'running', 0, $now, $now, requiredGlobalRevision: -1),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'running', 0, $now, $now, requiredGlobalRevision: -1),
                 'WorkerStatus requiredGlobalRevision must not be negative.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'running', 0, $now, $now, requiredProfileRevision: -1),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'running', 0, $now, $now, requiredProfileRevision: -1),
                 'WorkerStatus requiredProfileRevision must not be negative.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'paused', 0, $now, $now, drained: true),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'paused', 0, $now, $now, drained: true),
                 'WorkerStatus drained requires effectiveDesiredState paused.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'paused', 1, $now, $now, effectiveDesiredState: WorkerDesiredState::Paused, drained: true),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'paused', 1, $now, $now, effectiveDesiredState: WorkerDesiredState::Paused, drained: true),
                 'WorkerStatus drained requires activeAttempts 0.',
             ],
             [
-                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 'lane', 1, 'paused', 0, $now, $now, effectiveDesiredState: WorkerDesiredState::Paused, stale: true, drained: true),
+                static fn(): WorkerStatus => new WorkerStatus('worker', 'profile', 1, 'paused', 0, $now, $now, effectiveDesiredState: WorkerDesiredState::Paused, stale: true, drained: true),
                 'WorkerStatus drained cannot also be stale.',
             ],
             [static fn(): WorkerStatusFilter => new WorkerStatusFilter(profile: ''), 'WorkerStatusFilter profile must not be empty.'],
@@ -496,9 +496,13 @@ final class ErrorContextTest extends TestCase
 
     public function testV6MigrationFailuresRetainLegacyIdentityAndOriginalCause(): void
     {
-        $invalidTarget = $this->failure(static fn(): V6TargetMigration => new V6TargetMigration('', 'default', 'default'));
+        $invalidTarget = $this->failure(static fn(): V6TargetMigration => new V6TargetMigration(
+            '',
+            TestWorkerProfile::Default,
+            TestDeliveryPolicy::Default,
+        ));
         self::assertInstanceOf(\InvalidArgumentException::class, $invalidTarget);
-        self::assertSame('V6 target migration values must not be empty.', $invalidTarget->getMessage());
+        self::assertSame('V6 target migration targetId must not be empty.', $invalidTarget->getMessage());
 
         $configuration = new V6ImportConfiguration([], []);
         $missingMessage = $this->failure(static fn(): V6MessageMigration => $configuration->message('legacy.customer'));

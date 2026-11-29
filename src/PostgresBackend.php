@@ -13,6 +13,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryAttempt;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\Delivery\DeliveryStatus;
 use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
@@ -125,7 +126,7 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
                 'target_id' => $delivery->targetId,
                 'handler_class' => $delivery->handlerClass,
                 'handler_method' => $delivery->handlerMethod,
-                'lane' => $delivery->lane,
+                'lane' => $delivery->profile,
                 'policy' => $this->policyJson($delivery->policy),
                 'priority' => $delivery->policy->priority,
                 'replay_of' => $delivery->replayOf?->value,
@@ -138,9 +139,9 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
         }, joinOuter: true);
     }
 
-    public function claim(string $lane, string $workerId): ?ClaimedDelivery
+    public function claim(string $profile, string $workerId): ?ClaimedDelivery
     {
-        return $this->transaction(function () use ($lane, $workerId): ?ClaimedDelivery {
+        return $this->transaction(function () use ($profile, $workerId): ?ClaimedDelivery {
             $statement = $this->prepare(<<<'SQL'
                 SELECT d.*, m.message_name, m.payload_version, m.codec,
                        encode(m.payload, 'base64') AS payload_base64,
@@ -158,7 +159,7 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
                 FOR UPDATE OF d SKIP LOCKED
                 LIMIT 1
                 SQL);
-            $statement->execute(['lane' => $lane]);
+            $statement->execute(['lane' => $profile]);
             $row = $this->row($statement);
             if ($row === null) {
                 return null;
@@ -674,7 +675,9 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
     private function policyJson(DeliveryPolicy $policy): string
     {
         return json_encode([
-            'name' => $policy->name,
+            'id_class' => $policy->id::class,
+            'id_case' => $policy->id->name,
+            'id_value' => $policy->id->value,
             'max_attempts' => $policy->maxAttempts,
             'retry_delay_seconds' => $policy->retryDelaySeconds,
             'lease_seconds' => $policy->leaseSeconds,
@@ -694,7 +697,7 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
         $policy = $this->jsonObject($json);
 
         return new DeliveryPolicy(
-            $this->string($policy, 'name'),
+            $this->policyId($policy),
             $this->integer($policy, 'max_attempts'),
             $this->integer($policy, 'retry_delay_seconds'),
             $this->integer($policy, 'lease_seconds'),
@@ -707,6 +710,40 @@ final readonly class PostgresDeliveryBackend implements DurableDeliveryBackend
             $this->boolean($policy, 'retry_lost_attempts'),
             $this->stringList($policy, 'middleware'),
         );
+    }
+
+    /** @param array<string, mixed> $policy */
+    private function policyId(array $policy): DeliveryPolicyId
+    {
+        $class = $this->string($policy, 'id_class');
+        $case = $this->string($policy, 'id_case');
+        $value = $this->string($policy, 'id_value');
+        if (!enum_exists($class) || !is_a($class, DeliveryPolicyId::class, true)) {
+            throw new \UnexpectedValueException(
+                'Persisted delivery policy id_class "' . $class . '" must be an autoloadable enum implementing '
+                . DeliveryPolicyId::class . '.',
+            );
+        }
+        $constant = $class . '::' . $case;
+        if (!\defined($constant)) {
+            throw new \UnexpectedValueException(
+                'Persisted delivery policy case "' . $case . '" does not exist on enum ' . $class . '.',
+            );
+        }
+        $id = \constant($constant);
+        if (!$id instanceof DeliveryPolicyId || !\is_string($id->value) || $id->value === '') {
+            throw new \UnexpectedValueException(
+                'Persisted delivery policy ' . $constant . ' must be backed by a non-empty string.',
+            );
+        }
+        if ($id->value !== $value) {
+            throw new \UnexpectedValueException(
+                'Persisted delivery policy ' . $constant . ' has backed value "' . $id->value
+                . '" but the delivery snapshot stores "' . $value . '".',
+            );
+        }
+
+        return $id;
     }
 
     private function controlOperation(

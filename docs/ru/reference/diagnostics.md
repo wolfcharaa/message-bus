@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 7
+contract_revision: 8
 ---
 
 # Справочник диагностик
@@ -70,18 +70,27 @@ contract_revision: 7
 
 ## Runtime-конфигурация (`MBC`)
 
-Эти коды создаёт `RuntimeConfigurationRule`. Поля `symbol` и `message` называют точный compiled target.
+Коды атрибутов `MBC009`–`MBC012` создаёт `RegistryCompiler` во время сборки
+artifact. `DeliveryRoutes::fromRegistry()`, `RuntimeConfigurationRule` и
+`PostgresRuntime::create()` проверяют загруженный либо overridden plan. Поля
+`symbol` и `message` называют точный compiled target. Если constructor атрибута
+выбросил исключение, `cause_class` и
+`InvalidMessageBusConfiguration::getPrevious()` сохраняют исходный throwable.
 
 | Код | Точное условие | Исправление |
 | --- | --- | --- |
-| `MBC001` | Для Query или Request задан route, хотя роль исполняется inline; `actual` содержит mode, policy и lane. | Удалите неиспользуемый `DeliveryRoute`. |
-| `MBC002` | Для target Command или Event отсутствует route. | Настройте один route для target ID из `symbol`. |
-| `MBC003` | Route команды использует `inline` или `test_inline`; `actual` содержит mode. | Установите mode `durable`. |
-| `MBC004` | Durable route ссылается на policy, которой нет в `DeliveryPolicies`; `actual` содержит имя. | Зарегистрируйте эту policy или исправьте route. |
+| `MBC001` | Для Query или Request задан explicit route, который synchronous dispatch не использует; `actual` называет точные enum cases profile и policy. | Удалите неиспользуемый `DeliveryRoute` для target из `symbol`. |
+| `MBC002` | В явно overridden map `DeliveryRoutes` отсутствует route для Command target. | Настройте один durable route для Command target ID из `symbol` либо получите полный map из registry. |
+| `MBC004` | Durable route ссылается на exact enum case `DeliveryPolicyId`, отсутствующий в `DeliveryPolicies`; `actual` перечисляет зарегистрированные policies. | Зарегистрируйте тот же enum case либо исправьте handler route. |
 | `MBC005` | Idempotent policy используется без atomic boundary `IdempotencyRuntime`. | Добавьте `IdempotencyRuntime` в композицию durable runtime. |
 | `MBC006` | `retryLostAttempts=true`, но `idempotent=false`. | Включите idempotency с корректной atomic boundary либо отключите retry. |
 | `MBC007` | Identity resolver ссылается на target, которого нет в compiled registry. | Удалите/исправьте ID либо обеспечьте discovery нужного target. |
 | `MBC008` | У idempotent target нет resolver для его точного target ID. | Зарегистрируйте target-scoped resolver для `symbol`. |
+| `MBC009` | У Command handler нет `#[Delivery]` либо загруженный Command binding не содержит compiled route; `expected` указывает точный handler method. | Добавьте один `#[Delivery(profile, policy)]` на этот Command method и пересоберите registry artifact. Event может намеренно не иметь его для inline publication. |
+| `MBC010` | У Command/Event handler больше одного `#[Delivery]`; `actual` содержит точное количество и method. | Оставьте ровно одно объявление на Command и не больше одного на Event, затем пересоберите artifact. |
+| `MBC011` | Query/Request handler объявляет `#[Delivery]` либо загруженный synchronous binding содержит route. | Удалите attribute/route: synchronous roles не используют delivery route; затем пересоберите artifact. |
+| `MBC012` | Constructor `#[Delivery]` или `DeliveryRoute` завершился ошибкой; `actual` называет exception и причину, `cause_class` содержит тип, а `previous` сохраняет исходное исключение. | Передайте application enum cases, реализующие `WorkerProfileId` и `DeliveryPolicyId`; оба должны быть backed непустыми строками. Исправьте handler из `expected`, затем пересоберите artifact. |
+| `MBC013` | Durable route ссылается на exact enum case `WorkerProfileId`, отсутствующий в `WorkerProfiles`; `actual` перечисляет зарегистрированные profiles. | Зарегистрируйте тот же enum case в `WorkerProfiles` либо исправьте route до запуска producers или workers. |
 
 ## Runtime failure descriptors (`MBD`)
 

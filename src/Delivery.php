@@ -82,6 +82,17 @@ final readonly class DeliveryAttempt
 }
 
 /**
+ * Application-owned identifier for one immutable delivery policy.
+ *
+ * Implement this interface on a string-backed enum. The enum class and case
+ * form the configuration identity; its backed string is retained with durable
+ * delivery snapshots for diagnostics and compatibility checks.
+ *
+ * @api spi
+ */
+interface DeliveryPolicyId extends \BackedEnum {}
+
+/**
  * Fully resolved and persisted retry/deadline/priority/attempt policy.
  *
  * Middleware class references are an ordered durable snapshot. The worker
@@ -96,7 +107,7 @@ final readonly class DeliveryPolicy
      * @param list<class-string<HandlerMiddleware<mixed>>> $middleware
      */
     public function __construct(
-        public string $name,
+        public DeliveryPolicyId $id,
         public int $maxAttempts = 1,
         public int $retryDelaySeconds = 0,
         public int $leaseSeconds = 60,
@@ -109,8 +120,11 @@ final readonly class DeliveryPolicy
         public bool $retryLostAttempts = false,
         public array $middleware = [],
     ) {
-        if ($this->name === '') {
-            throw new \InvalidArgumentException('DeliveryPolicy name must not be empty.');
+        if (!\is_string($this->id->value) || $this->id->value === '') {
+            throw new \InvalidArgumentException(
+                'DeliveryPolicy id ' . $this->id::class . '::' . $this->id->name
+                . ' must be backed by a non-empty string; got ' . get_debug_type($this->id->value) . '.',
+            );
         }
         if ($this->maxAttempts < 1) {
             throw new \InvalidArgumentException('DeliveryPolicy maxAttempts must be at least 1.');
@@ -146,7 +160,7 @@ final readonly class DeliveryPolicy
             if (!\is_string($middlewareClass)
                 || !is_a($middlewareClass, HandlerMiddleware::class, true)) {
                 throw new \InvalidArgumentException(
-                    'DeliveryPolicy "' . $this->name . '" middleware[' . $index . '] must be an autoloadable class'
+                    'DeliveryPolicy "' . $this->id->value . '" middleware[' . $index . '] must be an autoloadable class'
                     . ' implementing ' . HandlerMiddleware::class . '; got '
                     . (\is_string($middlewareClass) ? '"' . $middlewareClass . '"' : get_debug_type($middlewareClass))
                     . '.',
@@ -157,24 +171,103 @@ final readonly class DeliveryPolicy
 }
 
 /**
- *  Complete named policy map resolved during composition.
+ * Complete typed policy map resolved during composition.
+ *
+ * Policies are indexed by the exact enum class and case, not only by their
+ * backed value. Duplicate IDs fail during composition.
  *
  * @api application
  */
 final readonly class DeliveryPolicies
 {
-    /** @param array<string, DeliveryPolicy> $policies */
-    public function __construct(private array $policies) {}
+    /** @var array<string, DeliveryPolicy> */
+    private array $policies;
 
-    public function get(string $name): DeliveryPolicy
+    /** @param iterable<DeliveryPolicy> $policies */
+    public function __construct(iterable $policies)
     {
-        return $this->policies[$name]
-            ?? throw new \LogicException('Unknown delivery policy: ' . $name);
+        $indexed = [];
+        $values = [];
+        foreach ($policies as $policy) {
+            $key = self::key($policy->id);
+            if (isset($indexed[$key])) {
+                throw new \InvalidArgumentException('Duplicate DeliveryPolicy id ' . self::reference($policy->id) . '.');
+            }
+            $value = $this->value($policy->id);
+            if (isset($values[$value])) {
+                throw new \InvalidArgumentException(
+                    'DeliveryPolicy backed value "' . $value . '" is shared by '
+                    . $values[$value] . ' and ' . self::reference($policy->id)
+                    . '; operator input and persisted diagnostics require unique values.',
+                );
+            }
+            $indexed[$key] = $policy;
+            $values[$value] = self::reference($policy->id);
+        }
+        $this->policies = $indexed;
     }
 
-    public function has(string $name): bool
+    public function get(DeliveryPolicyId $id): DeliveryPolicy
     {
-        return isset($this->policies[$name]);
+        return $this->policies[self::key($id)]
+            ?? throw new \LogicException(
+                'Unknown delivery policy ' . self::reference($id) . '; registered policies: '
+                . ($this->references() === [] ? 'none' : implode(', ', $this->references())) . '.',
+            );
+    }
+
+    public function has(DeliveryPolicyId $id): bool
+    {
+        return isset($this->policies[self::key($id)]);
+    }
+
+    /** Resolves an operator-supplied backed value at a CLI/storage boundary. */
+    public function getByValue(string $value): DeliveryPolicy
+    {
+        foreach ($this->policies as $policy) {
+            if ($policy->id->value === $value) {
+                return $policy;
+            }
+        }
+
+        throw new \LogicException(
+            'Unknown delivery policy value "' . $value . '"; registered policies: '
+            . ($this->references() === [] ? 'none' : implode(', ', $this->references())) . '.',
+        );
+    }
+
+    /** @return list<string> */
+    public function references(): array
+    {
+        $references = array_map(
+            static fn(DeliveryPolicy $policy): string => self::reference($policy->id),
+            array_values($this->policies),
+        );
+        sort($references, SORT_STRING);
+
+        return $references;
+    }
+
+    private static function key(DeliveryPolicyId $id): string
+    {
+        return $id::class . '::' . $id->name;
+    }
+
+    private static function reference(DeliveryPolicyId $id): string
+    {
+        return self::key($id) . ' ("' . $id->value . '")';
+    }
+
+    private function value(DeliveryPolicyId $id): string
+    {
+        if (!\is_string($id->value) || $id->value === '') {
+            throw new \InvalidArgumentException(
+                'DeliveryPolicy id ' . self::key($id) . ' must be backed by a non-empty string; got '
+                . get_debug_type($id->value) . '.',
+            );
+        }
+
+        return $id->value;
     }
 }
 
@@ -267,11 +360,15 @@ final readonly class DeliveryDraft
         public string $targetId,
         public string $handlerClass,
         public string $handlerMethod,
-        public string $lane,
+        public string $profile,
         public DeliveryPolicy $policy,
         public ?DeliveryId $replayOf = null,
         public MessageRole $role = MessageRole::Command,
-    ) {}
+    ) {
+        if ($this->profile === '') {
+            throw new \InvalidArgumentException('DeliveryDraft profile must not be empty.');
+        }
+    }
 }
 
 /**
@@ -407,7 +504,7 @@ interface DurableDeliveryBackend
 {
     public function accept(DeliveryDraft $delivery): DeliveryAcceptance;
 
-    public function claim(string $lane, string $workerId): ?ClaimedDelivery;
+    public function claim(string $profile, string $workerId): ?ClaimedDelivery;
 
     public function heartbeat(ClaimedDelivery $claim): bool;
 

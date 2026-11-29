@@ -7,6 +7,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Codec\EncodedPayload;
@@ -71,11 +72,12 @@ use Wolfcharaa\MessageBus\Observability\RuntimeObserver;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 use Wolfcharaa\MessageBus\Worker\WorkerIteration;
+use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 final class FailureDiagnosticsTest extends TestCase
 {
@@ -197,7 +199,7 @@ final class FailureDiagnosticsTest extends TestCase
     {
         $idempotencyFailure = new DiagnosticIdempotencyFailure('sensitive idempotency detail');
         $fixture = $this->workerFixture(
-            policy: new DeliveryPolicy('idempotent', idempotent: true),
+            policy: new DeliveryPolicy(TestDeliveryPolicy::Idempotent, idempotent: true),
             idempotency: new IdempotencyRuntime(
                 new IdempotencyIdentityResolvers([
                     new TargetIdempotencyResolver(DiagnosticCommand::class, new DiagnosticIdentityResolver()),
@@ -286,7 +288,7 @@ final class FailureDiagnosticsTest extends TestCase
         $clock = new DiagnosticClock(new \DateTimeImmutable('2026-11-27T10:00:00+00:00'));
         $backend = new InMemoryDeliveryBackend($clock);
         $policy = new DeliveryPolicy(
-            'lease-recovery',
+            TestDeliveryPolicy::LeaseRecovery,
             maxAttempts: 2,
             leaseSeconds: 1,
             idempotent: true,
@@ -329,13 +331,17 @@ final class FailureDiagnosticsTest extends TestCase
             $registry,
             new HandlerServices([DiagnosticCommandHandler::class => $handler]),
             new DeliveryRoutes([
-                DiagnosticCommand::class => new DeliveryRoute(DeliveryMode::Durable),
+                DiagnosticCommand::class => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                ),
             ]),
             $contexts,
             durable: new DurableRuntime(
                 $backend,
                 $codecs,
-                new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             ),
             observer: $observer,
         );
@@ -374,7 +380,7 @@ final class FailureDiagnosticsTest extends TestCase
         $contexts ??= $this->contexts();
         $handler ??= new DiagnosticCommandHandler();
         $services ??= new HandlerServices([DiagnosticCommandHandler::class => $handler]);
-        $policy ??= new DeliveryPolicy('default');
+        $policy ??= new DeliveryPolicy(TestDeliveryPolicy::Default);
         $backend = new DiagnosticBackend(settlementFailure: $settlementFailure);
         $failures = new DiagnosticFailureSink();
         $registry = (new RegistryCompiler($contexts))->compile(new ExplicitClassSource([
@@ -446,7 +452,7 @@ final class FailureDiagnosticsTest extends TestCase
             DiagnosticCommandHandler::class,
             '__invoke',
             'default',
-            $policy ?? new DeliveryPolicy('default'),
+            $policy ?? new DeliveryPolicy(TestDeliveryPolicy::Default),
             role: MessageRole::Command,
         );
     }
@@ -533,7 +539,7 @@ final class DiagnosticBackend implements DurableDeliveryBackend
         return new DeliveryAcceptance($delivery->deliveryId, DeliveryState::Accepted);
     }
 
-    public function claim(string $lane, string $workerId): ?ClaimedDelivery
+    public function claim(string $profile, string $workerId): ?ClaimedDelivery
     {
         return null;
     }
@@ -662,6 +668,7 @@ final readonly class DiagnosticCommandHandler
     public function __construct(private ?\Throwable $failure = null) {}
 
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(DiagnosticCommand $command, DiagnosticContext $context): void
     {
         if ($this->failure instanceof \Throwable) {

@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
@@ -92,7 +93,6 @@ use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
 use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
 use Wolfcharaa\MessageBus\Registry\RegistryValidationRule;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
@@ -100,6 +100,7 @@ use Wolfcharaa\MessageBus\Worker\DefaultFailureClassifier;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 use Wolfcharaa\MessageBus\Worker\WorkerIteration;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 use Wolfcharaa\MessageBus\Worker\WorkerStatusFilter;
 
 final class AdditionalRuntimeTest extends TestCase
@@ -108,14 +109,20 @@ final class AdditionalRuntimeTest extends TestCase
     {
         $failures = [
             static fn(): MessageId => new MessageId('short'),
-            static fn(): DeliveryPolicy => new DeliveryPolicy('', 0),
+            static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Empty, 0),
             static fn(): DeliveryPolicy => new DeliveryPolicy(
-                'short-retention',
+                TestDeliveryPolicy::ShortRetention,
                 idempotent: true,
                 idempotencyRetentionSeconds: 1,
             ),
-            static fn(): DeliveryPolicy => new DeliveryPolicy('unsafe-lost-retry', retryLostAttempts: true),
-            static fn(): DeliveryRoute => new DeliveryRoute(DeliveryMode::Inline, ''),
+            static fn(): DeliveryPolicy => new DeliveryPolicy(
+                TestDeliveryPolicy::UnsafeLostRetry,
+                retryLostAttempts: true,
+            ),
+            static fn(): DeliveryRoute => new DeliveryRoute(
+                IntegerWorkerProfile::Invalid,
+                TestDeliveryPolicy::Default,
+            ),
             static fn(): ControlActor => new ControlActor('', ''),
             static fn(): ControlActor => new ControlActor('tester', 'invalid operation', operationId: 'short'),
             static fn(): ControlActor => new ControlActor(
@@ -129,7 +136,7 @@ final class AdditionalRuntimeTest extends TestCase
             static fn(): EncodedPayload => new EncodedPayload('', 0, '', ''),
             static fn(): EncodedPayload => new EncodedPayload('test.message', 1, 'json', '{}', 'invalid'),
             static fn(): DeliveryAcceptance => new DeliveryAcceptance(new DeliveryId('delivery:invalid-acceptance'), DeliveryState::Succeeded),
-            static fn(): WorkerProfile => new WorkerProfile('', '', 0, 0, 0, 0),
+            static fn(): WorkerProfile => new WorkerProfile(IntegerWorkerProfile::Invalid),
             static fn(): MessageMetadata => new MessageMetadata(
                 new MessageId('message:oversized-metadata'),
                 new CorrelationId('correlation:oversized-metadata'),
@@ -192,11 +199,11 @@ final class AdditionalRuntimeTest extends TestCase
     {
         $cases = [
             [
-                static fn(): DeliveryPolicy => new DeliveryPolicy('invalid', maxAttempts: 0),
+                static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Invalid, maxAttempts: 0),
                 'DeliveryPolicy maxAttempts must be at least 1.',
             ],
             [
-                static fn(): WorkerProfile => new WorkerProfile('worker', 'default', parallelism: 0),
+                static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, parallelism: 0),
                 'WorkerProfile parallelism must be at least 1.',
             ],
             [
@@ -279,8 +286,12 @@ final class AdditionalRuntimeTest extends TestCase
                 'Failed publication outcomes require failureCategory, failureSummary and failureClass.',
             ],
             [
-                static fn(): DeliveryRoute => new DeliveryRoute(DeliveryMode::Inline, 'default', ''),
-                'DeliveryRoute lane must not be empty.',
+                static fn(): DeliveryRoute => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    IntegerDeliveryPolicy::Invalid,
+                ),
+                'DeliveryRoute policy ' . IntegerDeliveryPolicy::class
+                    . '::Invalid must be backed by a non-empty string; got int.',
             ],
             [
                 static fn(): RegistryDiagnostic => new RegistryDiagnostic(
@@ -437,20 +448,24 @@ final class AdditionalRuntimeTest extends TestCase
     public function testPolicyAndWorkerValidationIdentifyEveryInvalidField(): void
     {
         $invalid = [
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', retryDelaySeconds: -1), 'DeliveryPolicy retryDelaySeconds must not be negative.'],
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', leaseSeconds: 0), 'DeliveryPolicy leaseSeconds must be at least 1.'],
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', maxElapsedSeconds: 0), 'DeliveryPolicy maxElapsedSeconds must be at least 1.'],
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', idempotencyRetentionSeconds: -1), 'DeliveryPolicy idempotencyRetentionSeconds must not be negative.'],
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', replayWindowSeconds: -1), 'DeliveryPolicy replayWindowSeconds must not be negative.'],
-            [static fn(): DeliveryPolicy => new DeliveryPolicy('policy', idempotencySafetyMarginSeconds: -1), 'DeliveryPolicy idempotencySafetyMarginSeconds must not be negative.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', ''), 'WorkerProfile lane must not be empty.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', pollMicroseconds: 999), 'WorkerProfile pollMicroseconds must be at least 1000.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', heartbeatMicroseconds: 999), 'WorkerProfile heartbeatMicroseconds must be at least 1000.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', shutdownGraceSeconds: 0), 'WorkerProfile shutdownGraceSeconds must be at least 1.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', forceKillGraceSeconds: 0), 'WorkerProfile forceKillGraceSeconds must be at least 1.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', maxHandledAttempts: -1), 'WorkerProfile maxHandledAttempts must not be negative.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', maxRuntimeSeconds: -1), 'WorkerProfile maxRuntimeSeconds must not be negative.'],
-            [static fn(): WorkerProfile => new WorkerProfile('worker', 'default', maxMemoryBytes: -1), 'WorkerProfile maxMemoryBytes must not be negative.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, retryDelaySeconds: -1), 'DeliveryPolicy retryDelaySeconds must not be negative.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, leaseSeconds: 0), 'DeliveryPolicy leaseSeconds must be at least 1.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, maxElapsedSeconds: 0), 'DeliveryPolicy maxElapsedSeconds must be at least 1.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, idempotencyRetentionSeconds: -1), 'DeliveryPolicy idempotencyRetentionSeconds must not be negative.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, replayWindowSeconds: -1), 'DeliveryPolicy replayWindowSeconds must not be negative.'],
+            [static fn(): DeliveryPolicy => new DeliveryPolicy(TestDeliveryPolicy::Policy, idempotencySafetyMarginSeconds: -1), 'DeliveryPolicy idempotencySafetyMarginSeconds must not be negative.'],
+            [
+                static fn(): WorkerProfile => new WorkerProfile(IntegerWorkerProfile::Invalid),
+                'WorkerProfile id ' . IntegerWorkerProfile::class
+                    . '::Invalid must be backed by a non-empty string; got int.',
+            ],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, pollMicroseconds: 999), 'WorkerProfile pollMicroseconds must be at least 1000.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, heartbeatMicroseconds: 999), 'WorkerProfile heartbeatMicroseconds must be at least 1000.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, shutdownGraceSeconds: 0), 'WorkerProfile shutdownGraceSeconds must be at least 1.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, forceKillGraceSeconds: 0), 'WorkerProfile forceKillGraceSeconds must be at least 1.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, maxHandledAttempts: -1), 'WorkerProfile maxHandledAttempts must not be negative.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, maxRuntimeSeconds: -1), 'WorkerProfile maxRuntimeSeconds must not be negative.'],
+            [static fn(): WorkerProfile => new WorkerProfile(TestWorkerProfile::Default, maxMemoryBytes: -1), 'WorkerProfile maxMemoryBytes must not be negative.'],
         ];
 
         foreach ($invalid as [$operation, $message]) {
@@ -460,6 +475,38 @@ final class AdditionalRuntimeTest extends TestCase
             } catch (\InvalidArgumentException $failure) {
                 self::assertSame($message, $failure->getMessage());
             }
+        }
+    }
+
+    public function testTypedPolicyAndWorkerRegistriesRejectDuplicateIdsAndBackedValueAliases(): void
+    {
+        $policy = new DeliveryPolicy(TestDeliveryPolicy::Default);
+        $policies = new DeliveryPolicies([$policy]);
+        self::assertSame($policy, $policies->get(TestDeliveryPolicy::Default));
+        self::assertSame($policy, $policies->getByValue('default'));
+
+        foreach ([
+            static fn(): DeliveryPolicies => new DeliveryPolicies([$policy, $policy]),
+            static fn(): DeliveryPolicies => new DeliveryPolicies([
+                $policy,
+                new DeliveryPolicy(AlternateDeliveryPolicy::Default),
+            ]),
+        ] as $invalidPolicies) {
+            $this->expectInvalidArgument($invalidPolicies);
+        }
+
+        $profile = new WorkerProfile(TestWorkerProfile::Default);
+        $profiles = new WorkerProfiles([$profile]);
+        self::assertSame($profile, $profiles->get(TestWorkerProfile::Default));
+
+        foreach ([
+            static fn(): WorkerProfiles => new WorkerProfiles([$profile, $profile]),
+            static fn(): WorkerProfiles => new WorkerProfiles([
+                $profile,
+                new WorkerProfile(AlternateWorkerProfile::Default),
+            ]),
+        ] as $invalidProfiles) {
+            $this->expectInvalidArgument($invalidProfiles);
         }
     }
 
@@ -548,7 +595,7 @@ final class AdditionalRuntimeTest extends TestCase
         $missing = new DeliveryId('delivery:not-found');
         self::assertSame(CancellationOutcome::NotFound, $backend->cancel($missing, $actor)->outcome);
 
-        $draft = $this->draft('delivery:cancel-running', new DeliveryPolicy('retry', maxAttempts: 2));
+        $draft = $this->draft('delivery:cancel-running', new DeliveryPolicy(TestDeliveryPolicy::Retry, maxAttempts: 2));
         $backend->accept($draft);
         self::assertNull($backend->claim('other', 'worker'));
         $claim = $backend->claim('default', 'worker');
@@ -559,7 +606,7 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertTrue($backend->fail($claim, FailureCategory::Cancelled, 'cancelled'));
         self::assertFalse($backend->succeed($claim));
         self::assertSame(CancellationOutcome::AlreadyTerminal, $backend->cancel($draft->deliveryId, $actor)->outcome);
-        $replayed = $backend->replay($draft->deliveryId, new DeliveryPolicy('manual'), $actor);
+        $replayed = $backend->replay($draft->deliveryId, new DeliveryPolicy(TestDeliveryPolicy::Manual), $actor);
         $replayedStatus = $backend->status($replayed->newDeliveryId);
         self::assertNotNull($replayedStatus);
         self::assertSame(DeliveryState::Accepted, $replayedStatus->state);
@@ -567,7 +614,7 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertNotNull($replayedClaim);
         self::assertTrue($backend->fail($replayedClaim, FailureCategory::Terminal, 'test cleanup'));
 
-        $retrying = $this->draft('delivery:retained-failure', new DeliveryPolicy('retrying', maxAttempts: 2));
+        $retrying = $this->draft('delivery:retained-failure', new DeliveryPolicy(TestDeliveryPolicy::Retrying, maxAttempts: 2));
         $backend->accept($retrying);
         $firstRetry = $backend->claim('default', 'worker');
         self::assertNotNull($firstRetry);
@@ -586,7 +633,7 @@ final class AdditionalRuntimeTest extends TestCase
         $expiring = $this->draft(
             'delivery:recover-expired',
             new DeliveryPolicy(
-                'idempotent',
+                TestDeliveryPolicy::Idempotent,
                 maxAttempts: 2,
                 leaseSeconds: 1,
                 idempotent: true,
@@ -603,7 +650,7 @@ final class AdditionalRuntimeTest extends TestCase
         $clock->advance('+2 seconds');
         self::assertSame(1, $backend->recoverExpired(10)->changed);
         self::assertSame(DeliveryState::OutcomeUnknown, $backend->status($expiring->deliveryId)->state);
-        $backend->replay($expiring->deliveryId, new DeliveryPolicy('safe', idempotent: true), $actor);
+        $backend->replay($expiring->deliveryId, new DeliveryPolicy(TestDeliveryPolicy::Safe, idempotent: true), $actor);
 
         $clock->advance('+1 day');
         $plan = $backend->prune($clock->now(), 20, false);
@@ -755,19 +802,20 @@ final class AdditionalRuntimeTest extends TestCase
     {
         $bindingId = ChangedEmail::class;
         $routes = new DeliveryRoutes([
-            $bindingId => new DeliveryRoute(DeliveryMode::Durable, 'safe'),
+            $bindingId => new DeliveryRoute(TestWorkerProfile::Default, TestDeliveryPolicy::Safe),
         ]);
         $policies = new DeliveryPolicies([
-            'safe' => new DeliveryPolicy(
-                'safe',
+            new DeliveryPolicy(
+                TestDeliveryPolicy::Safe,
                 maxAttempts: 2,
                 idempotent: true,
                 retryLostAttempts: true,
             ),
         ]);
+        $profiles = new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]);
         $source = new ExplicitClassSource([ChangedEmail::class, ChangedEmailHandler::class]);
         $invalid = (new RegistryCompiler(rules: [
-            new RuntimeConfigurationRule($routes, $policies),
+            new RuntimeConfigurationRule($routes, $policies, $profiles),
         ]))->compile($source);
         self::assertFalse($invalid->isValid());
         self::assertSame(['MBC005'], array_column($invalid->diagnostics, 'code'));
@@ -797,6 +845,7 @@ final class AdditionalRuntimeTest extends TestCase
         $missingResolver = (new RegistryCompiler(rules: [new RuntimeConfigurationRule(
             $routes,
             $policies,
+            $profiles,
             new IdempotencyRuntime(new IdempotencyIdentityResolvers([]), $boundary),
         )]))->compile($source);
         self::assertFalse($missingResolver->isValid());
@@ -811,7 +860,7 @@ final class AdditionalRuntimeTest extends TestCase
             $boundary,
         );
         $valid = (new RegistryCompiler(rules: [
-            new RuntimeConfigurationRule($routes, $policies, $runtime),
+            new RuntimeConfigurationRule($routes, $policies, $profiles, $runtime),
         ]))->compile($source);
         self::assertTrue($valid->isValid());
         self::assertSame([$bindingId], $runtime->identities->targetIds());
@@ -828,14 +877,14 @@ final class AdditionalRuntimeTest extends TestCase
         $clock = new MutableClock();
         $backend = new InMemoryDeliveryBackend($clock, new SequenceIdentities());
         $actor = new ControlActor('tester', 'facade coverage');
-        $draft = $this->draft('delivery:operations', new DeliveryPolicy('operations'));
+        $draft = $this->draft('delivery:operations', new DeliveryPolicy(TestDeliveryPolicy::Operations));
         $backend->accept($draft);
         $operations = new DeliveryOperations($backend);
         self::assertSame(DeliveryState::Accepted, $operations->status($draft->deliveryId)?->state);
         self::assertSame(CancellationOutcome::CancelledBeforeStart, $operations->cancel($draft->deliveryId, $actor)->outcome);
         $replay = $operations->replay(
             $draft->deliveryId,
-            new DeliveryPolicy('operations-replay'),
+            new DeliveryPolicy(TestDeliveryPolicy::OperationsReplay),
             $actor,
         );
         self::assertSame($draft->deliveryId, $replay->originalDeliveryId);
@@ -847,7 +896,7 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertSame(0, $maintenance->recoverExpired(10)->changed);
         self::assertGreaterThanOrEqual(1, $maintenance->prune($clock->now()->modify('+1 second'), 10, false)->examined);
 
-        $claimedDraft = $this->draft('delivery:cancellation-signal', new DeliveryPolicy('signal'));
+        $claimedDraft = $this->draft('delivery:cancellation-signal', new DeliveryPolicy(TestDeliveryPolicy::Signal));
         $backend->accept($claimedDraft);
         $claim = $backend->claim('default', 'worker');
         self::assertNotNull($claim);
@@ -886,7 +935,7 @@ final class AdditionalRuntimeTest extends TestCase
             ChangedEmailHandler::class,
         ]))->requireRegistry();
         $binding = $registry->handlersFor(new ChangedEmail('route@example.test'))[0];
-        $route = new DeliveryRoute(DeliveryMode::Durable, 'operations');
+        $route = new DeliveryRoute(TestWorkerProfile::Default, TestDeliveryPolicy::Operations);
         $routes = new DeliveryRoutes([$binding->id => $route]);
         self::assertTrue($routes->has($binding));
         self::assertSame($route, $routes->route($binding));
@@ -997,7 +1046,7 @@ final class AdditionalRuntimeTest extends TestCase
         );
         $backend->accept($this->draft(
             'delivery:worker-failure',
-            new DeliveryPolicy('terminal'),
+            new DeliveryPolicy(TestDeliveryPolicy::Terminal),
             $codecs->encode(new FailingCommand('x')),
             FailingCommand::class,
             FailingCommandHandler::class,
@@ -1011,7 +1060,7 @@ final class AdditionalRuntimeTest extends TestCase
             observer: $events = new RecordingRuntimeObserver(),
             runtimeFailureSink: $runtimeFailures = new RecordingRuntimeFailureSink(),
         );
-        self::assertSame(WorkerIteration::Failed, $runtime->runOnce(new WorkerProfile('failure', 'default'), 'worker'));
+        self::assertSame(WorkerIteration::Failed, $runtime->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker'));
         $status = $backend->status(new DeliveryId('delivery:worker-failure'));
         self::assertNotNull($status);
         self::assertSame(DeliveryState::Failed, $status->state);
@@ -1023,13 +1072,13 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertNotNull($status->lastFailureAttemptId);
         self::assertSame($handler->failure, $runtimeFailures->records[0]['failure']);
         self::assertSame('worker', $runtimeFailures->records[0]['event']->workerId);
-        self::assertSame('failure', $runtimeFailures->records[0]['event']->profile);
+        self::assertSame('default', $runtimeFailures->records[0]['event']->profile);
         $failedEvent = $events->last();
         self::assertSame(RuntimeEventType::AttemptFailed, $failedEvent->type);
         self::assertSame('MBD105', $failedEvent->failureCode);
         self::assertSame('default', $failedEvent->route);
         self::assertStringNotContainsString('expected failure', $status->lastFailure->encode());
-        self::assertSame(WorkerIteration::Idle, $runtime->runOnce(new WorkerProfile('failure', 'default'), 'worker'));
+        self::assertSame(WorkerIteration::Idle, $runtime->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker'));
         self::assertSame(FailureCategory::Retryable, (new FailureClassifiers())->classify(new \RuntimeException()));
         $classifierFailure = new \RuntimeException('classifier failed');
         $classification = (new FailureClassifiers(
@@ -1066,7 +1115,7 @@ final class AdditionalRuntimeTest extends TestCase
         );
         $backend->accept($this->draft(
             'delivery:classifier-failure',
-            new DeliveryPolicy('terminal'),
+            new DeliveryPolicy(TestDeliveryPolicy::Terminal),
             $codecs->encode(new FailingCommand('x')),
             FailingCommand::class,
             FailingCommandHandler::class,
@@ -1092,7 +1141,7 @@ final class AdditionalRuntimeTest extends TestCase
 
         self::assertSame(
             WorkerIteration::Failed,
-            $runtime->runOnce(new WorkerProfile('classifier', 'default'), 'worker:classifier'),
+            $runtime->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:classifier'),
         );
         $status = $backend->status(new DeliveryId('delivery:classifier-failure'));
         self::assertNotNull($status);
@@ -1136,6 +1185,17 @@ final class AdditionalRuntimeTest extends TestCase
             self::assertSame([$first, $second], $failure->cleanupFailures);
             self::assertSame(['first', 'second'], $attempted);
             self::assertStringContainsString('test cleanup', $failure->getMessage());
+        }
+    }
+
+    /** @param callable(): object $operation */
+    private function expectInvalidArgument(callable $operation): void
+    {
+        try {
+            $operation();
+            self::fail('Duplicate typed identifier was accepted.');
+        } catch (\InvalidArgumentException) {
+            self::addToAssertionCount(1);
         }
     }
 
@@ -1197,6 +1257,7 @@ final readonly class ChangedEmail implements Command
 final readonly class ChangedEmailHandler
 {
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(ChangedEmail $message): void {}
 }
 
@@ -1307,6 +1368,7 @@ final readonly class FailingCommandHandler
     public function __construct(public \Throwable $failure = new \RuntimeException('expected failure')) {}
 
     #[Handler]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(FailingCommand $command): void
     {
         throw $this->failure;

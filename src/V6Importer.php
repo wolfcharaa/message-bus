@@ -9,6 +9,7 @@ use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Contract\Message;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
@@ -19,6 +20,7 @@ use Wolfcharaa\MessageBus\Internal\Runtime\FailurePreservingCleanup;
 use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
 
 /**
  *  Explicit legacy decoder for one v6 wire name.
@@ -38,7 +40,7 @@ final readonly class V6MessageMigration
 }
 
 /**
- *  Explicit legacy binding to current target/lane/policy mapping.
+ * Explicit legacy binding to a current target/profile/policy mapping.
  *
  * @api tooling
  */
@@ -46,12 +48,23 @@ final readonly class V6TargetMigration
 {
     public function __construct(
         public string $targetId,
-        public string $lane,
-        public string $policy,
+        public WorkerProfileId $profile,
+        public DeliveryPolicyId $policy,
     ) {
-        if ($this->targetId === '' || $this->lane === '' || $this->policy === '') {
-            throw new \InvalidArgumentException('V6 target migration values must not be empty.');
+        if ($this->targetId === '') {
+            throw new \InvalidArgumentException('V6 target migration targetId must not be empty.');
         }
+        if (!\is_string($this->profile->value) || $this->profile->value === '') {
+            throw new \InvalidArgumentException('V6 target migration profile must be backed by a non-empty string.');
+        }
+        if (!\is_string($this->policy->value) || $this->policy->value === '') {
+            throw new \InvalidArgumentException('V6 target migration policy must be backed by a non-empty string.');
+        }
+    }
+
+    public function profileValue(): string
+    {
+        return $this->profile->value;
     }
 }
 
@@ -272,7 +285,7 @@ final readonly class V6QueueImporter
             $binding->id,
             $binding->handlerClass,
             $binding->method,
-            $target->lane,
+            $target->profileValue(),
             $this->policies->get($target->policy),
             role: $binding->role,
         );

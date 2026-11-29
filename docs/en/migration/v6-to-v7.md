@@ -1,6 +1,6 @@
 ---
 doc_id: migration.v6-to-v7
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Migrating v6 to v7
@@ -10,6 +10,24 @@ V7 is an intentional breaking redesign with no shims for Envelope, Flow, executi
 - First classify every message as Query, Request, Command, or Event and move handlers to method-level `#[Handler]`.
 
 - Replace runtime discovery with a compiled artifact and all dispatch/publish variants with the single `dispatch()` method.
+
+- Declare application string-backed enums implementing `WorkerProfileId` and
+  `DeliveryPolicyId`. Put `#[Delivery(AppProfile::Default,
+  AppPolicy::Default)]` on the exact Command handler method and on each Event
+  subscription that must be durable. An Event without the attribute remains
+  inline; Query and Request must not declare it. Register the same exact cases
+  in `WorkerProfiles` and `DeliveryPolicies`.
+
+- The compiler fingerprints and persists enum class/case/value references; use
+  an explicit `DeliveryRoutes` map only for tests or an intentional complete
+  override. Rebuild every earlier beta artifact because schema 2 is required.
+  Coordinate any worker-profile backed-value change with retained queue data,
+  and any policy enum rename/value change with retained policy snapshots.
+
+- Map v6 targets with typed `V6TargetMigration(profile: ..., policy: ...)`.
+  There is no independent public lane or delivery mode: a profile identifies
+  the durable queue and worker pool, while the policy selects retry,
+  idempotency, timing, and policy middleware behavior.
 
 - Replace v6 flow/binding interceptors with global `HandlerMiddlewares`,
   `DeliveryPolicy(middleware: [...])`, and binding-local

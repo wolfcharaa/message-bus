@@ -5,24 +5,34 @@ declare(strict_types=1);
 namespace MessageBusDurableExample;
 
 use Wolfcharaa\MessageBus\Adapter\Postgres\PostgresRuntime;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
 use Wolfcharaa\MessageBus\Contract\Command;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\HandlerServices;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Receipt\CommandReceipt;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
-use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
-use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
-use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfileId;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 require dirname(__DIR__) . '/autoload.php';
+
+enum ExampleWorkerProfile: string implements WorkerProfileId
+{
+    case Default = 'default';
+}
+
+enum ExampleDeliveryPolicy: string implements DeliveryPolicyId
+{
+    case Default = 'default';
+}
 
 #[MessageName('example.send-welcome')]
 #[Payload]
@@ -36,6 +46,7 @@ final class SendWelcomeHandler
     public int $calls = 0;
 
     #[Handler(bindingId: 'command.send-welcome')]
+    #[Delivery(ExampleWorkerProfile::Default, ExampleDeliveryPolicy::Default)]
     public function __invoke(SendWelcome $command): void
     {
         ++$this->calls;
@@ -59,13 +70,9 @@ $pdo = new \PDO(
 );
 $pdo->exec('CREATE SCHEMA IF NOT EXISTS "' . $schema . '"');
 $handler = new SendWelcomeHandler();
-$routes = new DeliveryRoutes([
-    'command.send-welcome' => new DeliveryRoute(DeliveryMode::Durable),
-]);
-$policies = new DeliveryPolicies(['default' => new DeliveryPolicy('default')]);
-$registry = (new RegistryCompiler(rules: [
-    new RuntimeConfigurationRule($routes, $policies),
-]))->compile(new ExplicitClassSource([
+$policies = new DeliveryPolicies([new DeliveryPolicy(ExampleDeliveryPolicy::Default)]);
+$profiles = new WorkerProfiles([new WorkerProfile(ExampleWorkerProfile::Default)]);
+$registry = (new RegistryCompiler())->compile(new ExplicitClassSource([
     SendWelcome::class,
     SendWelcomeHandler::class,
 ]))->requireRegistry();
@@ -74,8 +81,8 @@ $runtime = PostgresRuntime::create(
     pdo: $pdo,
     registry: $registry,
     handlers: $services,
-    routes: $routes,
     policies: $policies,
+    profiles: $profiles,
     schema: $schema,
 );
 $runtime->schemaManager->migrate();
@@ -86,7 +93,10 @@ $receipt = $runtime->bus->dispatch(new SendWelcome('ada@example.test'));
 if (!$receipt instanceof CommandReceipt || !$receipt->entry->deliveryId instanceof DeliveryId) {
     throw new \RuntimeException('Command did not reach durable acceptance.');
 }
-$iteration = $runtime->worker->runOnce(new WorkerProfile('example', 'default'), 'example:' . getmypid());
+$iteration = $runtime->worker->runOnce(
+    $profiles->get(ExampleWorkerProfile::Default),
+    'example:' . getmypid(),
+);
 $status = $runtime->backend->status($receipt->entry->deliveryId);
 
 echo json_encode([

@@ -1,6 +1,6 @@
 ---
 doc_id: guides.testing-durable-messages
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Testing durable messages
@@ -9,7 +9,11 @@ The in-memory adapter provides deterministic acceptance and worker assertions bu
 
 - Assert the Command receipt before manual `runOnce()` and terminal status afterwards.
 
-- `TestInline` is only an explicit test route and has a distinct receipt outcome.
+- Do not change durable routing to inline in tests. Compose the same typed
+  `#[Delivery]`, `DeliveryPolicies`, and `WorkerProfiles` contract with
+  `InMemoryDeliveryBackend`, assert acceptance, then call `runOnce()` with the
+  selected profile. An Event is inline only when its handler has no
+  `#[Delivery]`, exactly as in production.
 
 - Verify PostgreSQL transaction, CAS, and process guarantees in integration/process suites, not with the double.
 

@@ -84,9 +84,15 @@ to an existing Symfony `Application` through the `Console::register*()` methods.
 - Query/Request execute immediately and have exactly one handler.
 - Command is always durable and returns `CommandReceipt` after `staged` or
   `accepted`, not after handler completion. A target independent of the PHP
-  class is declared with `#[Handler(bindingId: 'command.name')]`.
+  class is declared with `#[Handler(bindingId: 'command.name')]`; the adjacent
+  `#[Delivery]` references application-owned `WorkerProfileId` and
+  `DeliveryPolicyId` enum cases. The compiler persists their exact
+  class/case/value in the registry artifact. `bindingId` identifies the
+  recipient, while the worker profile identifies its queue and execution pool.
 - Event attempts every subscription and throws `PublicationFailed` with the
-  complete `PublicationReceipt` on partial failure.
+  complete `PublicationReceipt` on partial failure. An Event handler without
+  `#[Delivery]` runs inline; adding `#[Delivery]` makes that subscription
+  durable through the selected worker profile.
 - A handler attempt runs in explicit global middleware → delivery-policy
   middleware → binding-local `#[Handler]` middleware → handler order. Every
   class reference resolves through the same DI scope, and container failures

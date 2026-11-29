@@ -14,8 +14,15 @@ Generated from PHPDoc `@api`; do not edit manually. Roles: application, spi, ada
 Ready process-local PostgreSQL composition for dispatch, workers and operations.
 
 - Kind: `class`
-- `static create(PDO $pdo, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, ?Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs = NULL, array $nativeConcretePaths = array (
+- `static create(PDO $pdo, Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry, Wolfcharaa\MessageBus\HandlerServiceResolver $handlers, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes = NULL, ?Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs = NULL, array $nativeConcretePaths = array (
 ), string $schema = 'public', Wolfcharaa\MessageBus\Context\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\MessageBus\Context\MessageContextFactories, Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver $middleware = new Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares, Wolfcharaa\MessageBus\Delivery\FailureClassifiers $failureClassifiers = new Wolfcharaa\MessageBus\Delivery\FailureClassifiers, Psr\Clock\ClockInterface $clock = new Wolfcharaa\MessageBus\SystemClock, Wolfcharaa\MessageBus\Identity\IdentityGenerator $identities = new Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator, Wolfcharaa\MessageBus\Metadata\MetadataSchema $metadataSchema = new Wolfcharaa\MessageBus\Metadata\MetadataSchema, ?Wolfcharaa\MessageBus\Metadata\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\MessageBus\Observability\RuntimeObserver $observer = new Wolfcharaa\MessageBus\Observability\NullRuntimeObserver, Wolfcharaa\MessageBus\Observability\ObserverFailureSink $observerFailureSink = new Wolfcharaa\MessageBus\Observability\NullObserverFailureSink, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\MessageBus\Observability\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\MessageBus\Observability\NullRuntimeFailureSink): Wolfcharaa\MessageBus\Adapter\Postgres\PostgresRuntime`
+
+### `Wolfcharaa\MessageBus\Attribute\Delivery`
+
+Declares durable delivery for one Command owner or Event subscription.
+
+- Kind: `class`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
 
 ### `Wolfcharaa\MessageBus\Attribute\Handler`
 
@@ -228,19 +235,21 @@ Application-facing status and recovery operations.
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryPolicies`
 
-Complete named policy map resolved during composition.
+Complete typed policy map resolved during composition.
 
 - Kind: `class`
-- `__construct(array $policies): mixed`
-- `get(string $name): Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
-- `has(string $name): bool`
+- `__construct(iterable $policies): mixed`
+- `get(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id): Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
+- `getByValue(string $value): Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
+- `has(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id): bool`
+- `references(): array`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryPolicy`
 
 Fully resolved and persisted retry/deadline/priority/attempt policy.
 
 - Kind: `class`
-- `__construct(string $name, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (
+- `__construct(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (
 )): mixed`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryState`
@@ -318,7 +327,7 @@ Replay acceptance links old and new immutable delivery histories.
 Cohesive durable capability required by Command and durable Event routes.
 
 - Kind: `class`
-- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies): mixed`
+- `__construct(Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend $backend, Wolfcharaa\MessageBus\Codec\MessageCodecs $codecs, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles): mixed`
 
 ### `Wolfcharaa\MessageBus\Exception\CleanupFailed`
 
@@ -642,7 +651,6 @@ Initial observable outcome of one subscription or Command target.
 - `case Completed`
 - `case Staged`
 - `case Accepted`
-- `case TestInlineCompleted`
 - `case Failed`
 
 ### `Wolfcharaa\MessageBus\Receipt\PublicationReceipt`
@@ -653,24 +661,13 @@ Aggregate Event publication receipt including every independent target.
 - `__construct(Wolfcharaa\MessageBus\Identity\MessageId $messageId, array $entries): mixed`
 - `isComplete(): bool`
 
-### `Wolfcharaa\MessageBus\Routing\DeliveryMode`
-
-Execution boundary selected for one Command owner or Event subscription.
-
-- Kind: `enum`
-- `static cases(): array`
-- `static from(string|int $value): static`
-- `static tryFrom(string|int $value): ?static`
-- `case Inline`
-- `case Durable`
-- `case TestInline`
-
 ### `Wolfcharaa\MessageBus\Routing\DeliveryRoute`
 
 Immutable route for one independently tracked target.
 
 - Kind: `class`
-- `__construct(Wolfcharaa\MessageBus\Routing\DeliveryMode $mode, string $policy = 'default', string $lane = 'default'): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
+- `profileValue(): string`
 
 ### `Wolfcharaa\MessageBus\Routing\DeliveryRoutes`
 
@@ -680,6 +677,7 @@ Complete deterministic route map; no environment fallback occurs at runtime.
 - `__construct(array $routes): mixed`
 - `has(Wolfcharaa\MessageBus\Registry\HandlerBinding $binding): bool`
 - `route(Wolfcharaa\MessageBus\Registry\HandlerBinding $binding): Wolfcharaa\MessageBus\Routing\DeliveryRoute`
+- `static fromRegistry(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry): Wolfcharaa\MessageBus\Routing\DeliveryRoutes`
 
 ### `Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime`
 
@@ -766,10 +764,21 @@ Result of one bounded worker iteration.
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerProfile`
 
-Complete worker lane and process policy.
+Complete worker-pool identity and process policy.
 
 - Kind: `class`
-- `__construct(string $name, string $lane, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false): mixed`
+- `__construct(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false): mixed`
+- `value(): string`
+
+### `Wolfcharaa\MessageBus\Worker\WorkerProfiles`
+
+Complete immutable worker topology keyed by exact application enum cases.
+
+- Kind: `class`
+- `__construct(iterable $profiles): mixed`
+- `get(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id): Wolfcharaa\MessageBus\Worker\WorkerProfile`
+- `has(Wolfcharaa\MessageBus\Worker\WorkerProfileId $id): bool`
+- `references(): array`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerPruneReport`
 
@@ -783,7 +792,7 @@ Bounded dry-run/execute counters for stale worker facts.
 Current liveness snapshot reported by one parent supervisor.
 
 - Kind: `class`
-- `__construct(string $workerId, string $profile, string $lane, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\MessageBus\Worker\WorkerDesiredState::Running, bool $stale = false, bool $drained = false): mixed`
+- `__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\MessageBus\Worker\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\MessageBus\Worker\WorkerDesiredState::Running, bool $stale = false, bool $drained = false): mixed`
 - `activity(): string`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerStatusFilter`
@@ -851,7 +860,13 @@ One immutable execution attempt in delivery history.
 Durable acceptance input for one target.
 
 - Kind: `class`
-- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Codec\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $lane, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy, ?Wolfcharaa\MessageBus\Identity\DeliveryId $replayOf = NULL, Wolfcharaa\MessageBus\Registry\MessageRole $role = Wolfcharaa\MessageBus\Registry\MessageRole::Command): mixed`
+- `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Metadata\MessageMetadata $metadata, Wolfcharaa\MessageBus\Codec\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy, ?Wolfcharaa\MessageBus\Identity\DeliveryId $replayOf = NULL, Wolfcharaa\MessageBus\Registry\MessageRole $role = Wolfcharaa\MessageBus\Registry\MessageRole::Command): mixed`
+
+### `Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId`
+
+Application-owned identifier for one immutable delivery policy.
+
+- Kind: `interface`
 
 ### `Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend`
 
@@ -861,7 +876,7 @@ Complete durable runtime port. Implementations must pass the package
 - `accept(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery): Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
-- `claim(string $lane, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
+- `claim(string $profile, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
 - `fail(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, Wolfcharaa\MessageBus\Delivery\FailureCategory $category, string $summary): bool`
 - `heartbeat(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
 - `markHandlerStarted(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, ?int $childPid = NULL): bool`
@@ -1024,6 +1039,12 @@ Isolates native PCNTL/POSIX operations for deterministic supervisor tests.
 - `sleep(int $microseconds): void`
 - `waitNoHang(int $pid): bool`
 
+### `Wolfcharaa\MessageBus\Worker\WorkerProfileId`
+
+Application-owned identifier for one worker pool and durable queue.
+
+- Kind: `interface`
+
 ## Adapter
 
 ### `Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend`
@@ -1035,7 +1056,7 @@ Deterministic process-local conformance/test backend.
 - `accept(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery): Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
-- `claim(string $lane, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
+- `claim(string $profile, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
 - `fail(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, Wolfcharaa\MessageBus\Delivery\FailureCategory $category, string $summary): bool`
 - `heartbeat(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
 - `markHandlerStarted(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, ?int $childPid = NULL): bool`
@@ -1062,7 +1083,7 @@ PostgreSQL durable backend using database time, SKIP LOCKED and fenced CAS.
 - `accept(Wolfcharaa\MessageBus\Delivery\DeliveryDraft $delivery): Wolfcharaa\MessageBus\Delivery\DeliveryAcceptance`
 - `cancel(Wolfcharaa\MessageBus\Identity\DeliveryId $deliveryId, Wolfcharaa\MessageBus\Delivery\ControlActor $actor): Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 - `cancellationRequested(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
-- `claim(string $lane, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
+- `claim(string $profile, string $workerId): ?Wolfcharaa\MessageBus\Delivery\ClaimedDelivery`
 - `fail(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, Wolfcharaa\MessageBus\Delivery\FailureCategory $category, string $summary): bool`
 - `heartbeat(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim): bool`
 - `markHandlerStarted(Wolfcharaa\MessageBus\Delivery\ClaimedDelivery $claim, ?int $childPid = NULL): bool`
@@ -1309,7 +1330,7 @@ One validated method-level handler binding.
 
 - Kind: `class`
 - `__construct(string $id, string $messageClass, Wolfcharaa\MessageBus\Registry\MessageRole $role, string $handlerClass, string $method, ?string $contextClass, ?string $subscriptionId, array $middleware = array (
-)): mixed`
+), ?Wolfcharaa\MessageBus\Routing\DeliveryRoute $deliveryRoute = NULL): mixed`
 
 ### `Wolfcharaa\MessageBus\Registry\MessageRole`
 
@@ -1416,7 +1437,7 @@ Controls whether application bootstrap may rebuild a registry artifact.
 Validates the complete route, policy and target-scoped idempotency plan.
 
 - Kind: `class`
-- `__construct(Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL): mixed`
+- `__construct(Wolfcharaa\MessageBus\Routing\DeliveryRoutes $routes, Wolfcharaa\MessageBus\Delivery\DeliveryPolicies $policies, Wolfcharaa\MessageBus\Worker\WorkerProfiles $profiles, ?Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime $idempotency = NULL): mixed`
 - `validate(Wolfcharaa\MessageBus\Registry\CompiledRegistry $registry): array`
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6ImportConfiguration`
@@ -1459,8 +1480,9 @@ Offline standard-v6 importer; it never deletes or dual-writes the legacy table.
 
 ### `Wolfcharaa\MessageBus\Tooling\Migration\V6TargetMigration`
 
-Explicit legacy binding to current target/lane/policy mapping.
+Explicit legacy binding to a current target/profile/policy mapping.
 
 - Kind: `class`
-- `__construct(string $targetId, string $lane, string $policy): mixed`
+- `__construct(string $targetId, Wolfcharaa\MessageBus\Worker\WorkerProfileId $profile, Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $policy): mixed`
+- `profileValue(): string`
 

@@ -111,7 +111,7 @@ final class ConsoleTest extends TestCase
         $application = Console::delivery(
             new DeliveryOperations($backend),
             new DeliveryMaintenance($backend),
-            new DeliveryPolicies(['manual' => new DeliveryPolicy('manual')]),
+            new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Manual)]),
         );
         foreach (['delivery:status', 'delivery:cancel', 'delivery:replay', 'delivery:recover', 'delivery:prune'] as $name) {
             self::assertTrue($application->has($name));
@@ -136,7 +136,7 @@ final class ConsoleTest extends TestCase
         $application = Console::delivery(
             new DeliveryOperations($backend),
             new DeliveryMaintenance($backend),
-            new DeliveryPolicies(['manual' => new DeliveryPolicy('manual')]),
+            new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Manual)]),
         );
         $tester = new CommandTester($application->find('delivery:status'));
 

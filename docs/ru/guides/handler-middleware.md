@@ -31,6 +31,7 @@ final class SendWelcomeHandler
         bindingId: 'command.send-welcome',
         middleware: [ValidateRecipient::class, AuditWelcome::class],
     )]
+    #[Delivery(AppWorkerProfile::Email, AppPolicy::Transactional)]
     public function __invoke(SendWelcome $command): void
     {
     }
@@ -43,11 +44,12 @@ middleware при выполнении этого binding. Исключение 
 подмены; `MBR030` на этапе компиляции отклоняет класс, не реализующий
 `HandlerMiddleware`.
 
-Durable policy может добавлять переиспользуемые правила attempt:
+Durable policy, выбранная через `#[Delivery(..., AppPolicy::Transactional)]`, может добавлять
+переиспользуемые правила attempt:
 
 ```php
 $policy = new DeliveryPolicy(
-    name: 'transactional',
+    id: AppPolicy::Transactional,
     maxAttempts: 3,
     middleware: [TransactionMiddleware::class],
 );

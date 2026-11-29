@@ -7,11 +7,21 @@ use Wolfcharaa\MessageBus\Delivery\ClaimedDelivery;
 use Wolfcharaa\MessageBus\Delivery\ControlActor;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
+use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
 use Wolfcharaa\MessageBus\Delivery\FailureCategory;
 
 require __DIR__ . '/autoload.php';
+
+enum ConformanceDeliveryPolicy: string implements DeliveryPolicyId
+{
+    case Successful = 'successful';
+    case Retry = 'retry';
+    case CancelBeforeStart = 'cancel-before-start';
+    case CancelRunning = 'cancel-running';
+    case LostSafe = 'lost-safe';
+}
 
 $bootstrap = getenv('MESSAGE_BUS_CONFORMANCE_BOOTSTRAP');
 if (!is_string($bootstrap) || $bootstrap === '' || !is_file($bootstrap)) {
@@ -36,40 +46,40 @@ $draft = $fixture['draft'];
 /** @var Closure(ClaimedDelivery): void $expire */
 $expire = $fixture['expire'];
 
-$successful = $draft('successful', new DeliveryPolicy('successful'));
+$successful = $draft('successful', new DeliveryPolicy(ConformanceDeliveryPolicy::Successful));
 $accepted = $backend->accept($successful);
-$claim = $backend->claim($successful->lane, 'conformance:worker');
+$claim = $backend->claim($successful->profile, 'conformance:worker');
 if (!$claim instanceof ClaimedDelivery || !$backend->heartbeat($claim)
     || !$backend->markHandlerStarted($claim, 1234) || !$backend->succeed($claim)
     || $backend->succeed($claim)) {
     throw new RuntimeException('Fenced claim/heartbeat/start/settlement conformance failed.');
 }
 
-$retry = $draft('retry', new DeliveryPolicy('retry', maxAttempts: 2));
+$retry = $draft('retry', new DeliveryPolicy(ConformanceDeliveryPolicy::Retry, maxAttempts: 2));
 $backend->accept($retry);
-$firstRetry = $backend->claim($retry->lane, 'conformance:worker');
+$firstRetry = $backend->claim($retry->profile, 'conformance:worker');
 if (!$firstRetry instanceof ClaimedDelivery
     || !$backend->fail($firstRetry, FailureCategory::Retryable, 'retryable')
     || $backend->status($retry->deliveryId)?->state !== DeliveryState::RetryWait) {
     throw new RuntimeException('Retry scheduling conformance failed.');
 }
-$secondRetry = $backend->claim($retry->lane, 'conformance:worker');
+$secondRetry = $backend->claim($retry->profile, 'conformance:worker');
 if (!$secondRetry instanceof ClaimedDelivery
     || !$backend->fail($secondRetry, FailureCategory::Terminal, 'terminal')
     || $backend->status($retry->deliveryId)?->state !== DeliveryState::Failed) {
     throw new RuntimeException('Retry budget/terminal settlement conformance failed.');
 }
 
-$cancelled = $draft('cancel-before-start', new DeliveryPolicy('cancel-before-start'));
+$cancelled = $draft('cancel-before-start', new DeliveryPolicy(ConformanceDeliveryPolicy::CancelBeforeStart));
 $backend->accept($cancelled);
 if ($backend->cancel($cancelled->deliveryId, $actor)->outcome !== CancellationOutcome::CancelledBeforeStart
     || $backend->cancel($cancelled->deliveryId, $actor)->outcome !== CancellationOutcome::AlreadyTerminal) {
     throw new RuntimeException('Before-start cancellation conformance failed.');
 }
 
-$running = $draft('cancel-running', new DeliveryPolicy('cancel-running'));
+$running = $draft('cancel-running', new DeliveryPolicy(ConformanceDeliveryPolicy::CancelRunning));
 $backend->accept($running);
-$runningClaim = $backend->claim($running->lane, 'conformance:worker');
+$runningClaim = $backend->claim($running->profile, 'conformance:worker');
 if (!$runningClaim instanceof ClaimedDelivery
     || $backend->cancel($running->deliveryId, $actor)->outcome !== CancellationOutcome::RequestedRunning
     || !$backend->cancellationRequested($runningClaim)
@@ -78,7 +88,7 @@ if (!$runningClaim instanceof ClaimedDelivery
 }
 
 $lost = $draft('lost-safe', new DeliveryPolicy(
-    'lost-safe',
+    ConformanceDeliveryPolicy::LostSafe,
     maxAttempts: 2,
     leaseSeconds: 1,
     idempotent: true,
@@ -86,7 +96,7 @@ $lost = $draft('lost-safe', new DeliveryPolicy(
     retryLostAttempts: true,
 ));
 $backend->accept($lost);
-$lostClaim = $backend->claim($lost->lane, 'conformance:worker');
+$lostClaim = $backend->claim($lost->profile, 'conformance:worker');
 if (!$lostClaim instanceof ClaimedDelivery) {
     throw new RuntimeException('Lost-attempt claim conformance failed.');
 }

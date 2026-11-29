@@ -6,6 +6,7 @@ namespace Wolfcharaa\MessageBus\Tests;
 
 use PHPUnit\Framework\TestCase;
 use Wolfcharaa\MessageBus\Adapter\InMemoryDeliveryBackend;
+use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
@@ -30,12 +31,12 @@ use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryCompiler;
-use Wolfcharaa\MessageBus\Routing\DeliveryMode;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime;
 use Wolfcharaa\MessageBus\Worker\WorkerIteration;
 use Wolfcharaa\MessageBus\Worker\WorkerProfile;
+use Wolfcharaa\MessageBus\Worker\WorkerProfiles;
 
 final class HandlerMiddlewareTest extends TestCase
 {
@@ -81,7 +82,7 @@ final class HandlerMiddlewareTest extends TestCase
             MiddlewareCommand::class,
             MiddlewareCommandHandler::class,
         ]);
-        $policy = new DeliveryPolicy('middleware', middleware: [PolicyMiddleware::class]);
+        $policy = new DeliveryPolicy(TestDeliveryPolicy::Middleware, middleware: [PolicyMiddleware::class]);
         $clock = new FixedClock();
         $identities = new SequenceIdentities();
         $backend = new InMemoryDeliveryBackend($clock, $identities);
@@ -94,13 +95,17 @@ final class HandlerMiddlewareTest extends TestCase
             $registry,
             $services,
             new DeliveryRoutes([
-                'command.middleware' => new DeliveryRoute(DeliveryMode::Durable, 'middleware'),
+                'command.middleware' => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Middleware,
+                ),
             ]),
             middleware: $middlewares,
             durable: new DurableRuntime(
                 $backend,
                 $codecs,
-                new DeliveryPolicies(['middleware' => $policy]),
+                new DeliveryPolicies([$policy]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             ),
             clock: $clock,
             identities: $identities,
@@ -119,7 +124,7 @@ final class HandlerMiddlewareTest extends TestCase
 
         self::assertSame(
             WorkerIteration::Succeeded,
-            $worker->runOnce(new WorkerProfile('middleware', 'default'), 'worker:middleware'),
+            $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:middleware'),
         );
         self::assertSame([
             'global.before',
@@ -151,10 +156,7 @@ final class HandlerMiddlewareTest extends TestCase
         $bus = new DefaultMessageBus(
             $registry,
             $services,
-            new DeliveryRoutes([
-                'event.first' => new DeliveryRoute(DeliveryMode::Inline),
-                'event.second' => new DeliveryRoute(DeliveryMode::Inline),
-            ]),
+            new DeliveryRoutes([]),
         );
 
         $bus->dispatch(new MiddlewareEvent());
@@ -216,12 +218,16 @@ final class HandlerMiddlewareTest extends TestCase
             $registry,
             $available,
             new DeliveryRoutes([
-                'command.middleware' => new DeliveryRoute(DeliveryMode::Durable),
+                'command.middleware' => new DeliveryRoute(
+                    TestWorkerProfile::Default,
+                    TestDeliveryPolicy::Default,
+                ),
             ]),
             durable: new DurableRuntime(
                 $backend,
                 $codecs,
-                new DeliveryPolicies(['default' => new DeliveryPolicy('default')]),
+                new DeliveryPolicies([new DeliveryPolicy(TestDeliveryPolicy::Default)]),
+                new WorkerProfiles([new WorkerProfile(TestWorkerProfile::Default)]),
             ),
             clock: $clock,
             identities: $identities,
@@ -239,7 +245,7 @@ final class HandlerMiddlewareTest extends TestCase
         );
 
         try {
-            $worker->runOnce(new WorkerProfile('middleware-failure', 'default'), 'worker:middleware-failure');
+            $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:middleware-failure');
             self::fail('Durable middleware DI failure was not exposed.');
         } catch (MiddlewareContainerFailure $caught) {
             self::assertSame($failure, $caught);
@@ -268,7 +274,7 @@ final class HandlerMiddlewareTest extends TestCase
     {
         try {
             /** @phpstan-ignore argument.type */
-            new DeliveryPolicy('invalid-policy', middleware: [\stdClass::class]);
+            new DeliveryPolicy(TestDeliveryPolicy::InvalidPolicy, middleware: [\stdClass::class]);
             self::fail('Invalid policy middleware was accepted.');
         } catch (\InvalidArgumentException $failure) {
             self::assertSame(
@@ -371,6 +377,7 @@ final readonly class MiddlewareCommandHandler
     public function __construct(private MiddlewareTrace $trace) {}
 
     #[Handler(bindingId: 'command.middleware', middleware: [LocalMiddleware::class])]
+    #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(MiddlewareCommand $command): void
     {
         $this->trace->entries[] = 'handler.command';
