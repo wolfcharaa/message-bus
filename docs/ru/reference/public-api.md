@@ -251,6 +251,7 @@ Fully resolved and persisted retry/deadline/priority/attempt policy.
 - Вид: `class`
 - `__construct(Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (
 )): mixed`
+- `value(): string`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryState`
 

@@ -241,40 +241,45 @@ final class RegistryArtifactValidationTest extends TestCase
                 'delivery_policy_case' => null,
                 'delivery_policy_value' => null,
             ], 'Compiled registry binding #0 delivery route must contain both a worker profile enum '
-                . 'and a delivery policy enum.'],
+                . 'and a delivery policy enum.', null],
             'incomplete profile tuple' => [[
                 ...$base,
                 'delivery_profile_value' => null,
-            ], 'Compiled registry binding #0 delivery_profile must contain class, case, and string value together.'],
+            ], 'Compiled registry binding #0 delivery_profile must contain class, case, and string value together.', null],
             'missing profile case' => [[
                 ...$base,
                 'delivery_profile_case' => 'MissingCase',
             ], 'Compiled registry binding #0 delivery_profile_case "MissingCase" does not exist on enum '
-                . TestWorkerProfile::class . '.'],
+                . TestWorkerProfile::class . '.', null],
             'integer-backed profile case' => [[
                 ...$base,
                 'delivery_profile_class' => IntegerWorkerProfile::class,
                 'delivery_profile_case' => IntegerWorkerProfile::Invalid->name,
                 'delivery_profile_value' => '1',
-            ], 'Compiled registry binding #0 delivery_profile '
-                . IntegerWorkerProfile::class . '::Invalid must be backed by a non-empty string.'],
+            ], 'Compiled registry binding #0 delivery route is invalid: DeliveryRoute profile '
+                . IntegerWorkerProfile::class . '::Invalid must be backed by a non-empty string; got int.',
+                \InvalidArgumentException::class],
             'middleware object instead of list' => [[
                 ...$base,
                 'middleware' => ['first' => HandlerMiddleware::class],
-            ], 'Compiled registry field must be a list of strings: middleware'],
+            ], 'Compiled registry field must be a list of strings: middleware', null],
             'non-string middleware item' => [[
                 ...$base,
                 'middleware' => [42],
-            ], 'Compiled registry field must be a list of strings: middleware'],
+            ], 'Compiled registry field must be a list of strings: middleware', null],
         ];
 
-        foreach ($cases as $case => [$binding, $message]) {
+        foreach ($cases as $case => [$binding, $message, $causeClass]) {
             try {
                 $this->artifactWithUncheckedBinding($binding)->registry();
                 self::fail('Malformed registry artifact was accepted: ' . $case);
             } catch (\UnexpectedValueException $failure) {
                 self::assertSame($message, $failure->getMessage(), $case);
-                self::assertNull($failure->getPrevious(), $case);
+                if ($causeClass === null) {
+                    self::assertNull($failure->getPrevious(), $case);
+                } else {
+                    self::assertInstanceOf($causeClass, $failure->getPrevious(), $case);
+                }
             }
         }
     }

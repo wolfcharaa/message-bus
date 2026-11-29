@@ -271,7 +271,7 @@ final readonly class RegistryArtifact
         string $prefix,
         string $contract,
         int $bindingIndex,
-    ): ?\BackedEnum {
+    ): ?\UnitEnum {
         $class = self::nullableString($row, $prefix . '_class');
         $case = self::nullableString($row, $prefix . '_case');
         $value = self::nullableString($row, $prefix . '_value');
@@ -297,17 +297,13 @@ final readonly class RegistryArtifact
                 . '" does not exist on enum ' . $class . '.',
             );
         }
-        $id = \constant($constant);
-        if (!$id instanceof $contract || !\is_string($id->value) || $id->value === '') {
+        $reflectionCase = new \ReflectionEnumBackedCase($class, $case);
+        $id = $reflectionCase->getValue();
+        $backedValue = $reflectionCase->getBackingValue();
+        if (\is_string($backedValue) && $backedValue !== $value) {
             throw new \UnexpectedValueException(
                 'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . ' ' . $constant
-                . ' must be backed by a non-empty string.',
-            );
-        }
-        if ($id->value !== $value) {
-            throw new \UnexpectedValueException(
-                'Compiled registry binding #' . $bindingIndex . ' ' . $prefix . ' ' . $constant
-                . ' has backed value "' . $id->value . '" but artifact stores "' . $value
+                . ' has backed value "' . $backedValue . '" but artifact stores "' . $value
                 . '"; rebuild the registry artifact.',
             );
         }

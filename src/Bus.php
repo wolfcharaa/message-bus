@@ -149,13 +149,16 @@ final class DefaultMessageBus implements MessageBusContract
 
     private readonly RuntimeObserver $observer;
 
+    /** @var array<string, DurableRuntime> */
+    private readonly array $durableRuntimes;
+
     public function __construct(
         private readonly CompiledRegistry $registry,
         private readonly HandlerServiceResolver $handlers,
         private readonly DeliveryRoutes $routes,
         private readonly MessageContextFactoryResolver $contextFactories = new MessageContextFactories(),
         private readonly HandlerMiddlewareResolver $middleware = new HandlerMiddlewares(),
-        private readonly ?DurableRuntime $durable = null,
+        ?DurableRuntime $durable = null,
         private readonly ClockInterface $clock = new SystemClock(),
         private readonly IdentityGenerator $identities = new RandomIdentityGenerator(),
         private readonly MetadataSchema $metadataSchema = new MetadataSchema(),
@@ -164,6 +167,7 @@ final class DefaultMessageBus implements MessageBusContract
         ObserverFailureSink $observerFailureSink = new NullObserverFailureSink(),
     ) {
         $this->observer = new BestEffortRuntimeObserver($observer, $observerFailureSink);
+        $durableRuntimes = [];
         foreach ($this->registry->bindings() as $messageClass => $bindings) {
             foreach ($bindings as $binding) {
                 if (!$this->handlers->has($binding->handlerClass)) {
@@ -192,16 +196,18 @@ final class DefaultMessageBus implements MessageBusContract
                     continue;
                 }
                 $route = $this->routes->route($binding);
-                if (!$this->durable instanceof DurableRuntime || !$this->durable->codecs->canEncode($messageClass)) {
+                if (!$durable instanceof DurableRuntime || !$durable->codecs->canEncode($messageClass)) {
                     throw new \InvalidArgumentException(
                         'Durable binding "' . $binding->id . '" for message ' . $messageClass
                         . ' requires a configured DurableRuntime and registered encoder.',
                     );
                 }
-                $this->durable->policies->get($route->policy);
-                $this->durable->profiles->get($route->profile);
+                $durable->policies->get($route->policy);
+                $durable->profiles->get($route->profile);
+                $durableRuntimes[$binding->id] = $durable;
             }
         }
+        $this->durableRuntimes = $durableRuntimes;
     }
 
     public function dispatch(Message $message): mixed
@@ -364,8 +370,7 @@ final class DefaultMessageBus implements MessageBusContract
         MessageMetadata $metadata,
         DeliveryRoute $route,
     ): PublicationEntry {
-        $runtime = $this->durable
-            ?? throw new \LogicException('Durable runtime capability is not configured.');
+        $runtime = $this->durableRuntimes[$binding->id];
         $deliveryId = $this->identities->deliveryId();
         $acceptance = $runtime->backend->accept(new DeliveryDraft(
             deliveryId: $deliveryId,

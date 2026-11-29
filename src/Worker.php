@@ -167,7 +167,7 @@ final readonly class WorkerProfiles
         $values = [];
         foreach ($profiles as $profile) {
             $key = self::key($profile->id);
-            $value = $this->value($profile->id);
+            $value = $profile->value();
             if (isset($indexed[$key])) {
                 throw new \InvalidArgumentException('Duplicate WorkerProfile id ' . self::reference($profile->id) . '.');
             }
@@ -213,18 +213,6 @@ final readonly class WorkerProfiles
     private static function key(WorkerProfileId $id): string
     {
         return $id::class . '::' . $id->name;
-    }
-
-    private function value(WorkerProfileId $id): string
-    {
-        if (!\is_string($id->value) || $id->value === '') {
-            throw new \InvalidArgumentException(
-                'WorkerProfile id ' . self::key($id) . ' must be backed by a non-empty string; got '
-                . get_debug_type($id->value) . '.',
-            );
-        }
-
-        return $id->value;
     }
 
     private static function reference(WorkerProfileId $id): string

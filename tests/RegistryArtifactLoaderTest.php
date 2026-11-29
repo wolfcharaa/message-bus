@@ -62,6 +62,28 @@ final class RegistryArtifactLoaderTest extends TestCase
         }
     }
 
+    public function testRefreshLockAcquisitionFailureNamesTheExactContendedPath(): void
+    {
+        $namespace = 'RefreshLockAcquireFixture' . bin2hex(random_bytes(5));
+        $this->write('src/Ping.php', $this->queryAndHandler($namespace, 'Ping'));
+        $source = new ComposerDirectoryClassSource([$this->directory . '/src'], [$namespace . '\\']);
+        $scheme = 'message-bus-lock-' . bin2hex(random_bytes(5));
+        self::assertTrue(stream_wrapper_register($scheme, RejectingLockStream::class));
+        $artifactPath = $scheme . '://registry.json';
+
+        try {
+            (new RegistryArtifactLoader())->load($artifactPath, RegistryRefreshPolicy::WhenStale, $source);
+            self::fail('Refresh continued without acquiring its process lock.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame(
+                'Unable to acquire registry refresh lock: ' . $artifactPath . '.lock',
+                $failure->getMessage(),
+            );
+        } finally {
+            self::assertTrue(stream_wrapper_unregister($scheme));
+        }
+    }
+
     public function testWhenStaleRechecksResourcesButCompilesOnlyChangedInputs(): void
     {
         $namespace = 'RefreshFixture' . bin2hex(random_bytes(5));
@@ -332,5 +354,36 @@ final class CountingRefreshableSource implements RefreshableRegistryClassDiscove
         ++$this->resourceCalls;
 
         return $this->source->resources();
+    }
+}
+
+/** Deterministic stream wrapper whose lock resource opens but rejects LOCK_EX. */
+final class RejectingLockStream
+{
+    public mixed $context = null;
+
+    public function stream_open(
+        string $path,
+        string $mode,
+        int $options,
+        ?string &$openedPath,
+    ): bool {
+        return true;
+    }
+
+    public function stream_lock(int $operation): bool
+    {
+        return $operation === LOCK_UN;
+    }
+
+    /** @return array<string, int> */
+    public function stream_stat(): array
+    {
+        return [];
+    }
+
+    public function url_stat(string $path, int $flags): false
+    {
+        return false;
     }
 }

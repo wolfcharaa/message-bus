@@ -16,16 +16,23 @@ use Wolfcharaa\MessageBus\Codec\JsonMessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Contract\Command;
 use Wolfcharaa\MessageBus\DefaultMessageBus;
+use Wolfcharaa\MessageBus\Delivery\ClaimedDelivery;
+use Wolfcharaa\MessageBus\Delivery\DeliveryAttempt;
 use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
+use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
+use Wolfcharaa\MessageBus\Delivery\FailureCategory;
 use Wolfcharaa\MessageBus\DurableRuntime;
 use Wolfcharaa\MessageBus\HandlerServices;
+use Wolfcharaa\MessageBus\Identity\AttemptId;
 use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
+use Wolfcharaa\MessageBus\Identity\LeaseToken;
 use Wolfcharaa\MessageBus\Identity\MessageId;
 use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
+use Wolfcharaa\MessageBus\Observability\FailureDiagnostic;
 use Wolfcharaa\MessageBus\Observability\FailureStage;
 use Wolfcharaa\MessageBus\Receipt\CommandReceipt;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
@@ -195,6 +202,58 @@ final class PcntlWorkerSupervisorTest extends TestCase
         }
     }
 
+    public function testUnavailableProcessExtensionsFailBeforeWorkerAdmission(): void
+    {
+        [$runtime, $childFactory] = $this->minimalWorkerRuntime(new InMemoryDeliveryBackend());
+        $supervisor = new PcntlWorkerSupervisor(
+            $runtime,
+            $childFactory,
+            process: new ForkFailureProcessSystem(available: false),
+        );
+
+        try {
+            $supervisor->run(new WorkerProfile(TestWorkerProfile::Default));
+            self::fail('Supervisor started without PCNTL and POSIX support.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('PCNTL supervisor requires ext-pcntl and ext-posix.', $failure->getMessage());
+        }
+    }
+
+    public function testForkFailureWhoseSettlementLosesLeaseIsExplicit(): void
+    {
+        $claim = $this->claimedDelivery('fork-failure-lost-settlement');
+        $backend = $this->createMock(DurableDeliveryBackend::class);
+        $backend->expects(self::once())
+            ->method('claim')
+            ->with(TestWorkerProfile::Default->value, 'default:1234')
+            ->willReturn($claim);
+        $backend->expects(self::once())
+            ->method('fail')
+            ->with(
+                self::identicalTo($claim),
+                FailureCategory::Retryable,
+                self::callback(static function (string $encoded): bool {
+                    $diagnostic = FailureDiagnostic::tryFromEncoded($encoded);
+
+                    return $diagnostic?->stage === FailureStage::WorkerFork;
+                }),
+            )
+            ->willReturn(false);
+        [$runtime, $childFactory] = $this->minimalWorkerRuntime($backend);
+        $supervisor = new PcntlWorkerSupervisor(
+            $runtime,
+            $childFactory,
+            process: new ForkFailureProcessSystem(),
+        );
+
+        try {
+            $supervisor->run(new WorkerProfile(TestWorkerProfile::Default, stopWhenEmpty: true));
+            self::fail('Fork failure with a lost settlement lease was ignored.');
+        } catch (\RuntimeException $failure) {
+            self::assertSame('Unable to settle MessageBus worker fork failure.', $failure->getMessage());
+        }
+    }
+
     public function testHeartbeatLongerThanLeaseSafetyWindowIsSettledAndExplained(): void
     {
         $backend = new InMemoryDeliveryBackend();
@@ -238,7 +297,7 @@ final class PcntlWorkerSupervisorTest extends TestCase
     }
 
     /** @return array{DeliveryWorkerRuntime, ResettingChildExecutionFactory} */
-    private function minimalWorkerRuntime(InMemoryDeliveryBackend $backend): array
+    private function minimalWorkerRuntime(DurableDeliveryBackend $backend): array
     {
         $registry = new CompiledRegistry([], 'worker-validation-fixture');
         $services = new HandlerServices([]);
@@ -250,6 +309,38 @@ final class PcntlWorkerSupervisorTest extends TestCase
             $runtime,
             new ResettingChildExecutionFactory(new FixedProcessChildRuntimeBuilder($runtime), []),
         ];
+    }
+
+    private function claimedDelivery(string $seed): ClaimedDelivery
+    {
+        $now = new \DateTimeImmutable('2026-11-29T10:00:00+00:00');
+        $deliveryId = new DeliveryId('delivery:' . hash('sha256', $seed));
+
+        return new ClaimedDelivery(
+            new DeliveryDraft(
+                $deliveryId,
+                new MessageMetadata(
+                    new MessageId('message:' . hash('sha256', $seed)),
+                    new CorrelationId('correlation:' . hash('sha256', $seed)),
+                    null,
+                    $now,
+                ),
+                new EncodedPayload('process.command', 1, 'json', '{}'),
+                'process.command',
+                ProcessCommandHandler::class,
+                '__invoke',
+                TestWorkerProfile::Default->value,
+                new DeliveryPolicy(TestDeliveryPolicy::Default),
+            ),
+            new DeliveryAttempt(
+                new AttemptId('attempt:' . hash('sha256', $seed)),
+                $deliveryId,
+                1,
+                $now,
+            ),
+            new LeaseToken('lease:' . hash('sha256', $seed)),
+            $now->modify('+60 seconds'),
+        );
     }
 }
 
@@ -299,9 +390,11 @@ final class ForkFailureProcessSystem implements WorkerProcessSystem
 {
     private float $time = 1.0;
 
+    public function __construct(private readonly bool $available = true) {}
+
     public function available(): bool
     {
-        return true;
+        return $this->available;
     }
 
     public function installStopSignals(callable $stop): void {}

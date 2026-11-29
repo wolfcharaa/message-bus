@@ -168,6 +168,12 @@ final readonly class DeliveryPolicy
             }
         }
     }
+
+    /** Stable policy discriminator persisted with delivery snapshots. */
+    public function value(): string
+    {
+        return $this->id->value;
+    }
 }
 
 /**
@@ -193,7 +199,7 @@ final readonly class DeliveryPolicies
             if (isset($indexed[$key])) {
                 throw new \InvalidArgumentException('Duplicate DeliveryPolicy id ' . self::reference($policy->id) . '.');
             }
-            $value = $this->value($policy->id);
+            $value = $policy->value();
             if (isset($values[$value])) {
                 throw new \InvalidArgumentException(
                     'DeliveryPolicy backed value "' . $value . '" is shared by '
@@ -256,18 +262,6 @@ final readonly class DeliveryPolicies
     private static function reference(DeliveryPolicyId $id): string
     {
         return self::key($id) . ' ("' . $id->value . '")';
-    }
-
-    private function value(DeliveryPolicyId $id): string
-    {
-        if (!\is_string($id->value) || $id->value === '') {
-            throw new \InvalidArgumentException(
-                'DeliveryPolicy id ' . self::key($id) . ' must be backed by a non-empty string; got '
-                . get_debug_type($id->value) . '.',
-            );
-        }
-
-        return $id->value;
     }
 }
 

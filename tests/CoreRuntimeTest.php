@@ -36,6 +36,7 @@ use Wolfcharaa\MessageBus\Delivery\FailureCategory;
 use Wolfcharaa\MessageBus\Delivery\MaintenanceReport;
 use Wolfcharaa\MessageBus\Delivery\ReplayReceipt;
 use Wolfcharaa\MessageBus\DurableRuntime;
+use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed;
 use Wolfcharaa\MessageBus\Exception\PublicationFailed;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
@@ -49,6 +50,7 @@ use Wolfcharaa\MessageBus\Identity\MessageId;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddlewares;
 use Wolfcharaa\MessageBus\Middleware\NextHandler;
+use Wolfcharaa\MessageBus\Observability\FailureStage;
 use Wolfcharaa\MessageBus\Observability\RuntimeEvent;
 use Wolfcharaa\MessageBus\Observability\RuntimeFailureSink;
 use Wolfcharaa\MessageBus\Receipt\CommandReceipt;
@@ -106,6 +108,33 @@ final class CoreRuntimeTest extends TestCase
         self::assertSame(WorkerIteration::Succeeded, $result);
         self::assertSame(1, $handler->calls);
         self::assertSame(DeliveryState::Succeeded, $this->statusState($runtime->backend, $deliveryId));
+    }
+
+    public function testCommandWithoutUniqueCompiledRecipientNamesTheMessageAndResolutionStage(): void
+    {
+        $bus = new DefaultMessageBus(
+            new CompiledRegistry([], 'invalid-empty-command-registry'),
+            new HandlerServices([]),
+            new DeliveryRoutes([]),
+            clock: new FixedClock(),
+            identities: new SequenceIdentities(),
+        );
+
+        try {
+            $bus->dispatch(new RegisterUser('missing-recipient@example.test'));
+            self::fail('Command without a unique compiled recipient was accepted.');
+        } catch (CommandNotAccepted $failure) {
+            self::assertSame(
+                'Command ' . RegisterUser::class . ' message msg:00000001 '
+                    . 'has no unique compiled recipient at target_resolution.',
+                $failure->getMessage(),
+            );
+            self::assertSame('msg:00000001', $failure->messageId?->value);
+            self::assertSame(RegisterUser::class, $failure->messageName);
+            self::assertNull($failure->targetId);
+            self::assertSame(FailureStage::TargetResolution, $failure->stage);
+            self::assertNull($failure->getPrevious());
+        }
     }
 
     public function testEventAttemptsEverySubscriptionAndExposesPartialReceipt(): void
@@ -223,7 +252,7 @@ final class CoreRuntimeTest extends TestCase
         $settlement = new \RuntimeException('settlement backend failure');
         $failures = new CoreRecordingFailureSink();
         $worker = new DeliveryWorkerRuntime(
-            new FailingSettlementBackend($runtime->backend, $settlement),
+            new ControlledSettlementBackend($runtime->backend, $settlement),
             $runtime->codecs,
             $runtime->registry,
             new FailingHandlerResolver($primary),
@@ -244,6 +273,37 @@ final class CoreRuntimeTest extends TestCase
 
         self::assertSame([$primary, $settlement], array_column($failures->records, 'failure'));
         self::assertSame('delivery_settlement', $failures->records[1]['event']->failureStage);
+    }
+
+    public function testWorkerPreservesDiFailureWhenSettlementLosesTheLease(): void
+    {
+        $runtime = $this->runtime([new RegisterUserHandler()]);
+        $receipt = $runtime->bus->dispatch(new RegisterUser('lost-lease-di-failure@example.test'));
+        self::assertInstanceOf(CommandReceipt::class, $receipt);
+        $deliveryId = $receipt->entry->deliveryId;
+        self::assertInstanceOf(DeliveryId::class, $deliveryId);
+        $containerFailure = new DependencyContainerFailure('Cannot autowire after lease loss.');
+        $failures = new CoreRecordingFailureSink();
+        $worker = new DeliveryWorkerRuntime(
+            new ControlledSettlementBackend($runtime->backend, false),
+            $runtime->codecs,
+            $runtime->registry,
+            new FailingHandlerResolver($containerFailure),
+            $runtime->bus,
+            runtimeFailureSink: $failures,
+        );
+
+        try {
+            $worker->runOnce(new WorkerProfile(TestWorkerProfile::Default), 'worker:lost-lease-di-failure');
+            self::fail('Lost settlement lease hid the handler DI failure.');
+        } catch (DependencyContainerFailure $failure) {
+            self::assertSame($containerFailure, $failure);
+        }
+
+        self::assertCount(1, $failures->records);
+        self::assertSame($containerFailure, $failures->records[0]['failure']);
+        self::assertSame(FailureStage::HandlerResolution->value, $failures->records[0]['event']->failureStage);
+        self::assertSame(DeliveryState::Running, $this->statusState($runtime->backend, $deliveryId));
     }
 
     public function testCancellationAndReplayPreserveHistory(): void
@@ -508,11 +568,11 @@ final readonly class FailingHandlerResolver implements HandlerServiceResolver
     }
 }
 
-final readonly class FailingSettlementBackend implements DurableDeliveryBackend
+final readonly class ControlledSettlementBackend implements DurableDeliveryBackend
 {
     public function __construct(
         private DurableDeliveryBackend $backend,
-        private \Throwable $failure,
+        private \Throwable|false $outcome,
     ) {}
 
     public function accept(DeliveryDraft $delivery): DeliveryAcceptance
@@ -552,7 +612,11 @@ final readonly class FailingSettlementBackend implements DurableDeliveryBackend
         FailureCategory $category,
         string $summary,
     ): bool {
-        throw $this->failure;
+        if ($this->outcome instanceof \Throwable) {
+            throw $this->outcome;
+        }
+
+        return $this->outcome;
     }
 
     public function status(DeliveryId $deliveryId): ?DeliveryStatus

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Covered every executable error throw in the portable runtime suite, including
+  missing Command recipients, DI failure preservation after lease loss,
+  registry-lock refusal, unavailable process extensions, and fork-settlement
+  failure; `composer test:coverage` now prevents regressions in throw coverage.
+- Replaced unreachable duplicate guards with composition-time invariants for
+  durable runtimes and typed delivery/worker identifiers.
+
 ## 7.0.0-beta.4 — 2026-11-29
 
 - Added method-level `#[Delivery(profile, policy)]` with application-owned
