@@ -252,6 +252,63 @@ final class TerminalDeliveryFailure extends \RuntimeException {}
 final class IncompatibleDeliveryFailure extends \RuntimeException {}
 
 /**
+ * Stored payload selected a codec different from the registered version decoder.
+ *
+ * The decoder has not received payload bytes when this exception is raised.
+ *
+ * @api application
+ */
+final class PayloadCodecMismatch extends \UnexpectedValueException
+{
+    public function __construct(
+        public readonly string $messageName,
+        public readonly int $payloadVersion,
+        public readonly string $expectedCodec,
+        public readonly string $actualCodec,
+    ) {
+        parent::__construct(\sprintf(
+            'Stored payload codec mismatch for message "%s" v%d: expected "%s", got "%s"; decoder was not invoked.',
+            $this->messageName,
+            $this->payloadVersion,
+            $this->expectedCodec,
+            $this->actualCodec,
+        ));
+    }
+}
+
+/**
+ * Stored payload object graph differs from the graph accepted by its decoder.
+ *
+ * The decoder has not received payload bytes when this exception is raised.
+ *
+ * @api application
+ */
+final class PayloadObjectGraphMismatch extends \UnexpectedValueException
+{
+    public function __construct(
+        public readonly string $messageName,
+        public readonly int $payloadVersion,
+        public readonly string $codec,
+        public readonly ?string $expectedFingerprint,
+        public readonly ?string $actualFingerprint,
+    ) {
+        parent::__construct(\sprintf(
+            'Stored payload object graph fingerprint mismatch for message "%s" v%d with codec "%s": expected %s, got %s; decoder was not invoked.',
+            $this->messageName,
+            $this->payloadVersion,
+            $this->codec,
+            $this->fingerprint($this->expectedFingerprint),
+            $this->fingerprint($this->actualFingerprint),
+        ));
+    }
+
+    private function fingerprint(?string $fingerprint): string
+    {
+        return $fingerprint === null ? 'none' : '"' . $fingerprint . '"';
+    }
+}
+
+/**
  * Raised when cleanup fails while another throwable is already primary.
  *
  * @api application

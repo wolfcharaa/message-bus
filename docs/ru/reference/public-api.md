@@ -71,12 +71,12 @@ Exact per-message/per-version codec registry.
 Normalized per-message native serialization graph and compatibility hash.
 
 - Вид: `class`
-- `__construct(array $classes, array $properties, string $fingerprint): mixed`
+- `__construct(array $classes, array $classMetadata, array $properties, string $fingerprint): mixed`
 - `toJson(): string`
 
 ### `Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraphCompiler`
 
-Compiles a minimal native-PHP allowed_classes graph from declared property types.
+Compiles a passive native-PHP allowed_classes graph from declared property types.
 
 - Вид: `class`
 - `compile(string $messageClass, array $concretePaths = array (
@@ -302,7 +302,7 @@ Classification outcome retaining a failure raised by the classifier itself.
 
 ### `Wolfcharaa\MessageBus\Delivery\FailureClassifiers`
 
-Ordered classifier chain with a conservative terminal fallback.
+Ordered classifier chain with a retryable fallback inside the persisted policy budget.
 
 - Вид: `class`
 - `__construct(?Wolfcharaa\MessageBus\Delivery\FailureClassifier $application = NULL): mixed`
@@ -810,12 +810,14 @@ Read-only worker status filter and liveness horizon.
 Explicit codec for one message type and payload version.
 
 - Вид: `interface`
+- `codecId(): string`
+- `compatibilityFingerprint(): ?string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
 - `encode(Wolfcharaa\MessageBus\Contract\Message $message): string`
 
 ### `Wolfcharaa\MessageBus\Codec\MessageUpcaster`
 
-Transforms one historical decoded JSON shape into the next version.
+Transforms one historical decoded JSON shape.
 
 - Вид: `interface`
 - `upcast(array $payload): array`
@@ -1176,6 +1178,8 @@ JSON codec for immutable DTO messages with public constructor properties.
 
 - Вид: `class`
 - `__construct(string $messageClass): mixed`
+- `codecId(): string`
+- `compatibilityFingerprint(): ?string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
 - `encode(Wolfcharaa\MessageBus\Contract\Message $message): string`
 
@@ -1185,16 +1189,19 @@ Explicit bounded native-PHP codec for legacy object graphs.
 
 - Вид: `class`
 - `__construct(string $messageClass, Wolfcharaa\MessageBus\Codec\PhpNativeTypeGraph $typeGraph): mixed`
+- `codecId(): string`
 - `compatibilityFingerprint(): string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
 - `encode(Wolfcharaa\MessageBus\Contract\Message $message): string`
 
 ### `Wolfcharaa\MessageBus\Codec\UpcastingJsonMessageCodec`
 
-JSON decoder that applies every explicit shape transition before construction.
+JSON decoder that applies an application-ordered transition list before construction.
 
 - Вид: `class`
 - `__construct(string $messageClass, array $upcasters): mixed`
+- `codecId(): string`
+- `compatibilityFingerprint(): ?string`
 - `decode(string $payload): Wolfcharaa\MessageBus\Contract\Message`
 - `encode(Wolfcharaa\MessageBus\Contract\Message $message): string`
 

@@ -44,6 +44,7 @@ use Wolfcharaa\MessageBus\DurableRuntime;
 use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\DeliverySettlementFailed;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
+use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
 use Wolfcharaa\MessageBus\Exception\TerminalDeliveryFailure;
 use Wolfcharaa\MessageBus\HandlerServiceResolver;
 use Wolfcharaa\MessageBus\HandlerServices;
@@ -126,6 +127,29 @@ final class FailureDiagnosticsTest extends TestCase
             \LogicException::class,
         );
         self::assertInstanceOf(\LogicException::class, $fixture->failures->records[0]['failure']->getPrevious());
+    }
+
+    public function testMbd101PersistsTypedCodecMismatchWithoutCallingTheDecoder(): void
+    {
+        $fixture = $this->workerFixture(payload: new EncodedPayload(
+            'diagnostic.command',
+            1,
+            'php-native',
+            '{"value":"stage"}',
+        ));
+
+        self::assertSame(WorkerIteration::Failed, $fixture->worker->execute($fixture->claim));
+        $this->assertSettledFailure(
+            $fixture,
+            FailureStage::PayloadDecode,
+            IncompatibleDeliveryFailure::class,
+            PayloadCodecMismatch::class,
+        );
+        self::assertSame(FailureCategory::Incompatible, $fixture->backend->settledCategory);
+        $previous = $fixture->failures->records[0]['failure']->getPrevious();
+        self::assertInstanceOf(PayloadCodecMismatch::class, $previous);
+        self::assertSame('json', $previous->expectedCodec);
+        self::assertSame('php-native', $previous->actualCodec);
     }
 
     public function testMbd102TargetResolutionFailureNamesPersistedTargetMismatch(): void
@@ -376,6 +400,7 @@ final class FailureDiagnosticsTest extends TestCase
         ?IdempotencyRuntime $idempotency = null,
         ?FailureClassifiers $classifiers = null,
         ?\Throwable $settlementFailure = null,
+        ?EncodedPayload $payload = null,
     ): DiagnosticWorkerFixture {
         $contexts ??= $this->contexts();
         $handler ??= new DiagnosticCommandHandler();
@@ -390,6 +415,7 @@ final class FailureDiagnosticsTest extends TestCase
         $draft = $this->draft(
             targetId: $targetId,
             policy: $policy,
+            payload: $payload,
         );
         $claim = new ClaimedDelivery(
             $draft,
@@ -438,6 +464,7 @@ final class FailureDiagnosticsTest extends TestCase
     private function draft(
         string $targetId = DiagnosticCommand::class,
         ?DeliveryPolicy $policy = null,
+        ?EncodedPayload $payload = null,
     ): DeliveryDraft {
         return new DeliveryDraft(
             new DeliveryId('delivery:diagnostic-stage'),
@@ -447,7 +474,7 @@ final class FailureDiagnosticsTest extends TestCase
                 null,
                 new \DateTimeImmutable('2026-11-27T10:00:00+00:00'),
             ),
-            new EncodedPayload('diagnostic.command', 1, 'json', '{"value":"stage"}'),
+            $payload ?? new EncodedPayload('diagnostic.command', 1, 'json', '{"value":"stage"}'),
             $targetId,
             DiagnosticCommandHandler::class,
             '__invoke',

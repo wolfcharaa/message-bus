@@ -17,13 +17,21 @@ use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
+use Wolfcharaa\MessageBus\Codec\EncodedPayload;
+use Wolfcharaa\MessageBus\Codec\JsonMessageCodec;
+use Wolfcharaa\MessageBus\Codec\MessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
+use Wolfcharaa\MessageBus\Codec\MessageUpcaster;
+use Wolfcharaa\MessageBus\Codec\UpcastingJsonMessageCodec;
 use Wolfcharaa\MessageBus\Contract\Command;
+use Wolfcharaa\MessageBus\Contract\Message;
 use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
+use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
 use Wolfcharaa\MessageBus\HandlerServices;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
@@ -137,6 +145,138 @@ final class IntegrationCompositionTest extends TestCase
         self::assertSame('php-native', $encodedNative->codec);
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', (string) $encodedNative->objectGraphFingerprint);
         self::assertEquals($native, $codecs->decode($encodedNative));
+    }
+
+    public function testPersistedCodecIdentityAndFingerprintAreVerifiedBeforeDecoderInvocation(): void
+    {
+        $codecs = MessageCodecs::fromRegistry($this->registry());
+        $native = new CompositionNativeCommand(new CompositionNativeValue('native'));
+        $encoded = $codecs->encode($native);
+
+        try {
+            $codecs->decode(new EncodedPayload(
+                $encoded->messageName,
+                $encoded->version,
+                'json',
+                $encoded->bytes,
+                $encoded->objectGraphFingerprint,
+            ));
+            self::fail('A persisted codec mismatch was accepted.');
+        } catch (PayloadCodecMismatch $failure) {
+            self::assertSame('composition.native', $failure->messageName);
+            self::assertSame(1, $failure->payloadVersion);
+            self::assertSame('php-native', $failure->expectedCodec);
+            self::assertSame('json', $failure->actualCodec);
+            self::assertSame(
+                'Stored payload codec mismatch for message "composition.native" v1: expected '
+                . '"php-native", got "json"; decoder was not invoked.',
+                $failure->getMessage(),
+            );
+        }
+
+        foreach ([null, str_repeat('0', 64)] as $actualFingerprint) {
+            try {
+                $codecs->decode(new EncodedPayload(
+                    $encoded->messageName,
+                    $encoded->version,
+                    $encoded->codec,
+                    $encoded->bytes,
+                    $actualFingerprint,
+                ));
+                self::fail('A persisted object graph mismatch was accepted.');
+            } catch (PayloadObjectGraphMismatch $failure) {
+                self::assertSame($encoded->objectGraphFingerprint, $failure->expectedFingerprint);
+                self::assertSame($actualFingerprint, $failure->actualFingerprint);
+                self::assertStringContainsString('decoder was not invoked', $failure->getMessage());
+            }
+        }
+
+        $json = $codecs->encode(new CompositionJsonCommand('json'));
+        $this->expectException(PayloadObjectGraphMismatch::class);
+        $this->expectExceptionMessage(
+            'Stored payload object graph fingerprint mismatch for message "composition.json" v2 with codec '
+            . '"json": expected none, got "' . str_repeat('f', 64) . '"; decoder was not invoked.',
+        );
+        $codecs->decode(new EncodedPayload(
+            $json->messageName,
+            $json->version,
+            $json->codec,
+            $json->bytes,
+            str_repeat('f', 64),
+        ));
+    }
+
+    public function testPersistedCompatibilityMismatchDoesNotInvokeCustomDecoder(): void
+    {
+        $fingerprint = str_repeat('a', 64);
+        $codec = new CompositionCustomCodec($fingerprint);
+        $codecs = new MessageCodecs(
+            [CompositionCustomCommand::class => $codec],
+            ['composition.custom' => [1 => $codec]],
+        );
+
+        foreach ([
+            new EncodedPayload('composition.custom', 1, 'json', '{}', $fingerprint),
+            new EncodedPayload('composition.custom', 1, 'custom', '{}', str_repeat('b', 64)),
+        ] as $payload) {
+            try {
+                $codecs->decode($payload);
+                self::fail('A persisted compatibility mismatch was accepted.');
+            } catch (PayloadCodecMismatch|PayloadObjectGraphMismatch) {
+                self::assertSame(0, $codec->decodeCalls);
+            }
+        }
+    }
+
+    public function testManualHistoricalAndCustomCodecsDeclareTheirPersistedIdentity(): void
+    {
+        $upcaster = new readonly class implements MessageUpcaster {
+            public function upcast(array $payload): array
+            {
+                return ['value' => $payload['legacy_value'] ?? null];
+            }
+        };
+        $historical = new UpcastingJsonMessageCodec(CompositionJsonCommand::class, [$upcaster]);
+        $custom = new CompositionCustomCodec();
+        $codecs = new MessageCodecs(
+            [CompositionCustomCommand::class => $custom],
+            [
+                'composition.json' => [1 => $historical],
+                'composition.custom' => [1 => $custom],
+            ],
+        );
+
+        self::assertEquals(
+            new CompositionJsonCommand('old'),
+            $codecs->decode(new EncodedPayload(
+                'composition.json',
+                1,
+                'json',
+                '{"legacy_value":"old"}',
+            )),
+        );
+        self::assertInstanceOf(
+            CompositionCustomCommand::class,
+            $codecs->decode(new EncodedPayload('composition.custom', 1, 'custom', '{}')),
+        );
+        self::assertSame('custom', $codecs->encode(new CompositionCustomCommand())->codec);
+    }
+
+    public function testEncoderRejectsCodecDifferentFromPayloadDeclaration(): void
+    {
+        $codec = new JsonMessageCodec(CompositionCustomCommand::class);
+        $codecs = new MessageCodecs(
+            [CompositionCustomCommand::class => $codec],
+            ['composition.custom' => [1 => $codec]],
+        );
+
+        $this->expectException(\LogicException::class);
+        $this->expectExceptionMessage(
+            'Encoder codec mismatch for message ' . CompositionCustomCommand::class
+            . ' (composition.custom v1): #[Payload] declares "custom", registered encoder declares "json".',
+        );
+
+        $codecs->encode(new CompositionCustomCommand());
     }
 
     public function testAutomaticCodecFactoryNamesUnsupportedCustomCodecAndMessage(): void
@@ -310,4 +450,41 @@ final class CompositionCustomHandler
     #[Handler(bindingId: 'command.composition-custom')]
     #[Delivery(TestWorkerProfile::Default, TestDeliveryPolicy::Default)]
     public function __invoke(CompositionCustomCommand $command): void {}
+}
+
+/** @implements MessageCodec<CompositionCustomCommand> */
+final class CompositionCustomCodec implements MessageCodec
+{
+    public int $decodeCalls = 0;
+
+    public function __construct(private readonly ?string $fingerprint = null) {}
+
+    public function codecId(): string
+    {
+        return 'custom';
+    }
+
+    public function compatibilityFingerprint(): ?string
+    {
+        return $this->fingerprint;
+    }
+
+    public function encode(Message $message): string
+    {
+        if (!$message instanceof CompositionCustomCommand) {
+            throw new \InvalidArgumentException('Composition custom codec received an unexpected message type.');
+        }
+
+        return '{}';
+    }
+
+    public function decode(string $payload): Message
+    {
+        ++$this->decodeCalls;
+        if ($payload !== '{}') {
+            throw new \UnexpectedValueException('Composition custom payload must be an empty JSON object.');
+        }
+
+        return new CompositionCustomCommand();
+    }
 }

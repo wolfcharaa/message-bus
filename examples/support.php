@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MessageBusExamples;
 
 use Wolfcharaa\MessageBus\Attribute\Handler;
+use Wolfcharaa\MessageBus\Codec\EncodedPayload;
+use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Codec\MessageUpcaster;
 use Wolfcharaa\MessageBus\Codec\UpcastingJsonMessageCodec;
 use Wolfcharaa\MessageBus\Context\CancellationSignal;
@@ -228,8 +230,16 @@ function contextScenario(): string
 
 function codecScenario(): string
 {
-    $message = (new UpcastingJsonMessageCodec(EmailChanged::class, [new RenameEmail()]))
-        ->decode('{"address":"ada@example.test"}');
+    $historical = new UpcastingJsonMessageCodec(EmailChanged::class, [new RenameEmail()]);
+    $codecs = new MessageCodecs([], [
+        'example.email-changed' => [1 => $historical],
+    ]);
+    $message = $codecs->decode(new EncodedPayload(
+        'example.email-changed',
+        1,
+        'json',
+        '{"address":"ada@example.test"}',
+    ));
 
     return $message instanceof EmailChanged ? $message->email : 'unexpected';
 }

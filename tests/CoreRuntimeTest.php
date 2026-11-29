@@ -387,7 +387,15 @@ final class CoreRuntimeTest extends TestCase
         $graph = (new PhpNativeTypeGraphCompiler())->compile(NativeCommand::class);
 
         self::assertSame([NativeCommand::class, NativeValue::class], $graph->classes);
-        self::assertSame([NativeValue::class], $graph->properties[NativeCommand::class]['value']);
+        self::assertSame([
+            'declaring_class' => NativeCommand::class,
+            'visibility' => 'public',
+            'readonly' => true,
+            'type' => NativeValue::class,
+            'has_default' => false,
+            'default_fingerprint' => null,
+            'concrete' => [NativeValue::class],
+        ], $graph->properties[NativeCommand::class]['value']);
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $graph->fingerprint);
     }
 

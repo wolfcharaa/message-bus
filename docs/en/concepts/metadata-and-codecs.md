@@ -1,6 +1,6 @@
 ---
 doc_id: concepts.metadata-and-codecs
-contract_revision: 2
+contract_revision: 3
 ---
 
 # Metadata and codecs
@@ -11,9 +11,13 @@ Message metadata is separate from payload: the library owns identity, causality,
 
 - A durable payload stores canonical message name, version, codec ID, and exact bytes.
 
-- Upcasters form a continuous path from the stored version to the current version; a missing step blocks decoding.
+- Applications register one decoder for each retained version. An
+  `UpcastingJsonMessageCodec` applies its list in the supplied order; it does
+  not carry `from`/`to` metadata or prove chain continuity.
 
-- `php-native` requires a source-derived allowlist graph with a matching fingerprint.
+- Persisted codec ID and compatibility fingerprint are checked before decoder
+  invocation. `php-native` requires an exact schema-2 source-derived passive
+  graph fingerprint.
 
 - `MessageCodecs::fromRegistry($registry)` creates the standard `json` and
   `php-native` encoder/decoder pairs for every compiled durable message. Pass
@@ -21,6 +25,7 @@ Message metadata is separate from payload: the library owns identity, causality,
   graph contains an interface or abstract type.
 
 - A custom codec ID or historical upcast chain remains application-owned:
+  implement `MessageCodec::codecId()` and `compatibilityFingerprint()`, then
   construct `MessageCodecs` explicitly. The automatic factory fails before
   runtime and names the message class, wire name, version, and unsupported
   codec instead of silently selecting a fallback.

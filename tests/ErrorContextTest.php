@@ -260,6 +260,71 @@ final class ErrorContextTest extends TestCase
             'Native graph concrete type does not exist: Application\MissingNativeDependency',
             $failure->getMessage(),
         );
+
+        $failure = $this->failure(fn(): PhpNativeTypeGraph => $this->compileNativeGraphUnchecked(
+            $compiler,
+            ErrorContextNativeCommand::class,
+            [$path => [ErrorContextWrongNativeDependency::class]],
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Native graph concrete type ' . ErrorContextWrongNativeDependency::class
+            . ' is incompatible with path ' . $path . ' declared as '
+            . ErrorContextNativeDependency::class . '.',
+            $failure->getMessage(),
+        );
+    }
+
+    public function testNativeGraphFingerprintIncludesSerializationStructureAndRejectsActiveHooks(): void
+    {
+        $compiler = new PhpNativeTypeGraphCompiler();
+        $graph = $compiler->compile(ErrorContextNativeStructureCommand::class);
+        $properties = $graph->properties[ErrorContextNativeStructureCommand::class];
+        $graphJson = json_decode($graph->toJson(), true, 512, JSON_THROW_ON_ERROR);
+        if (!\is_array($graphJson)) {
+            self::fail('Native graph JSON must decode to an array.');
+        }
+
+        self::assertSame(2, $graphJson['schema'] ?? null);
+        self::assertSame([
+            'declaring_class' => ErrorContextNativeStructureCommand::class,
+            'visibility' => 'public',
+            'readonly' => false,
+            'type' => '?string',
+            'has_default' => true,
+            'default_fingerprint' => hash('sha256', serialize(null)),
+            'concrete' => [],
+        ], $properties['nullable']);
+        self::assertSame('private', $properties['hidden']['visibility']);
+        self::assertSame('string', $properties['hidden']['type']);
+        self::assertSame([
+            'parent' => null,
+            'final' => true,
+            'readonly' => false,
+            'enum' => false,
+        ], $graph->classMetadata[ErrorContextNativeStructureCommand::class]);
+
+        $failure = $this->failure(static fn(): PhpNativeTypeGraph => $compiler->compile(
+            ErrorContextNativeWakeupCommand::class,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Native graph class ' . ErrorContextNativeWakeupCommand::class
+            . ' declares unsupported method __unserialize; built-in php-native codec only accepts passive property graphs. '
+            . 'Use JSON or a custom codec.',
+            $failure->getMessage(),
+        );
+
+        $failure = $this->failure(static fn(): PhpNativeTypeGraph => $compiler->compile(
+            ErrorContextNativeSerializableCommand::class,
+        ));
+        self::assertInstanceOf(\LogicException::class, $failure);
+        self::assertSame(
+            'Native graph class ' . ErrorContextNativeSerializableCommand::class
+            . ' implements unsupported Serializable; built-in php-native codec only accepts passive property graphs. '
+            . 'Use JSON or a custom codec.',
+            $failure->getMessage(),
+        );
     }
 
     public function testInMemoryDuplicateAndReplayFailuresIdentifyDeliveryAndReason(): void
@@ -684,11 +749,66 @@ final readonly class ErrorContextDuplicateNameTwo implements Command {}
 
 interface ErrorContextNativeDependency {}
 
+final class ErrorContextWrongNativeDependency {}
+
 #[MessageName('error.native')]
 #[Payload(codec: 'php-native')]
 final readonly class ErrorContextNativeCommand implements Command
 {
     public function __construct(public ErrorContextNativeDependency $dependency) {}
+}
+
+#[MessageName('error.native-structure')]
+#[Payload(codec: 'php-native')]
+final class ErrorContextNativeStructureCommand implements Command
+{
+    public ?string $nullable = null;
+
+    private string $hidden = 'hidden';
+
+    public function hidden(): string
+    {
+        return $this->hidden;
+    }
+}
+
+#[MessageName('error.native-wakeup')]
+#[Payload(codec: 'php-native')]
+final class ErrorContextNativeWakeupCommand implements Command
+{
+    /** @param array<string, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        if ($data !== []) {
+            throw new \LogicException('Active test fixture must never be decoded.');
+        }
+    }
+}
+
+#[MessageName('error.native-serializable')]
+#[Payload(codec: 'php-native')]
+final class ErrorContextNativeSerializableCommand implements Command, \Serializable
+{
+    /** @return array<string, mixed> */
+    public function __serialize(): array
+    {
+        return [];
+    }
+
+    /** @param array<string, mixed> $data */
+    public function __unserialize(array $data): void
+    {
+        if ($data !== []) {
+            throw new \LogicException('Active test fixture must never be decoded.');
+        }
+    }
+
+    public function serialize(): string
+    {
+        return '';
+    }
+
+    public function unserialize(string $data): void {}
 }
 
 final readonly class ErrorContextCommandHandler

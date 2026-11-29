@@ -311,7 +311,7 @@ final readonly class FailureClassification
 }
 
 /**
- *  Ordered classifier chain with a conservative terminal fallback.
+ * Ordered classifier chain with a retryable fallback inside the persisted policy budget.
  *
  * @api application
  */

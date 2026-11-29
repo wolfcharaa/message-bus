@@ -131,9 +131,15 @@ omitting `#[Delivery]` or durable delivery by declaring it.
 Durable Command/Event classes have stable `MessageName`, payload version and
 registered codecs. Use `MessageCodecs::fromRegistry()` for standard JSON and
 bounded PHP-native payloads; construct `MessageCodecs` explicitly for a custom
-codec or historical upcasters. Inventory retained payload versions before
-changing a codec or removing an upcaster. Use `php-native` only with the
-generated allowlist graph and an explicit compatibility reason.
+codec or historical upcasters. A custom `MessageCodec` must declare the exact
+persisted `codecId()` and either a null compatibility fingerprint or a lowercase
+SHA-256 digest. Inventory retained
+payload versions before changing a codec or removing an upcaster. Treat
+`PayloadCodecMismatch` and `PayloadObjectGraphMismatch` as fail-closed retained
+work incompatibility; never bypass them by calling a raw decoder. Use
+`php-native` only with the generated passive schema-2 allowlist graph and an
+explicit compatibility reason. Drain or explicitly migrate beta.5 native rows
+before adopting the schema-2 fingerprint.
 
 Metadata is schema-bounded scalar/null data. Never persist secrets, containers,
 PDO objects or arbitrary headers. Application effects requiring retry safety

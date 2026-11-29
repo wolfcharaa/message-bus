@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Made persisted codec compatibility fail closed before decoder invocation:
+  stored codec IDs and object-graph fingerprints must exactly match the
+  registered message/version decoder, with typed actionable mismatch errors
+  retained as terminal `MBD101` worker failures.
+- Strengthened PHP-native graph fingerprints to schema 2 with class metadata,
+  property declaring class, visibility, readonly/nullability/default details,
+  concrete-type validation, and rejection of active serialization/destruction
+  hooks.
+- Extended the `MessageCodec` SPI with explicit codec identity and optional
+  compatibility fingerprint contracts, corrected the upcaster continuity
+  claim, and documented the required beta.5 native-row drain or migration.
+- Corrected the `FailureClassifiers` public summary to match its documented
+  retryable fallback behavior.
+
 ## 7.0.0-beta.5 — 2026-11-29
 
 - Added a read-only `doctor` preflight command with package version, registry

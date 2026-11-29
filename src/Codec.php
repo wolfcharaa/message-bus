@@ -7,6 +7,8 @@ namespace Wolfcharaa\MessageBus\Codec;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
 use Wolfcharaa\MessageBus\Contract\Message;
+use Wolfcharaa\MessageBus\Exception\PayloadCodecMismatch;
+use Wolfcharaa\MessageBus\Exception\PayloadObjectGraphMismatch;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
 
@@ -59,6 +61,16 @@ final readonly class EncodedPayload
  */
 interface MessageCodec
 {
+    /** Stable ID persisted in EncodedPayload and declared by #[Payload]. */
+    public function codecId(): string;
+
+    /**
+     * Compatibility fingerprint checked before decode, or null when the codec
+     * has no additional persisted compatibility graph. A non-null value must
+     * be a lowercase SHA-256 digest accepted by EncodedPayload.
+     */
+    public function compatibilityFingerprint(): ?string;
+
     /** @param Message<mixed> $message */
     public function encode(Message $message): string;
 
@@ -67,7 +79,11 @@ interface MessageCodec
 }
 
 /**
- *  Transforms one historical decoded JSON shape into the next version.
+ * Transforms one historical decoded JSON shape.
+ *
+ * The application owns version metadata and registers a distinct decoder for
+ * every retained payload version. This contract transforms one shape only; it
+ * does not declare or validate `from`/`to` versions.
  *
  * @api spi
  */
@@ -81,7 +97,11 @@ interface MessageUpcaster
 }
 
 /**
- * JSON decoder that applies every explicit shape transition before construction.
+ * JSON decoder that applies an application-ordered transition list before construction.
+ *
+ * The list is executed exactly as supplied. `MessageCodecs` verifies the
+ * persisted message name, version and codec registration, but it cannot infer
+ * whether this list covers every historical version step.
  *
  * @template TMessage of Message
  * @implements MessageCodec<TMessage>
@@ -91,12 +111,22 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
 {
     /**
      * @param class-string<TMessage> $messageClass
-     * @param list<MessageUpcaster> $upcasters ordered from stored to current version
+     * @param list<MessageUpcaster> $upcasters application-ordered from the registered stored version to current
      */
     public function __construct(
         private string $messageClass,
         private array $upcasters,
     ) {}
+
+    public function codecId(): string
+    {
+        return 'json';
+    }
+
+    public function compatibilityFingerprint(): ?string
+    {
+        return null;
+    }
 
     /** @param Message<mixed> $message */
     public function encode(Message $message): string
@@ -147,6 +177,12 @@ final readonly class UpcastingJsonMessageCodec implements MessageCodec
  * `fromRegistry()` builds the standard JSON and bounded PHP-native codecs for
  * every compiled Command/Event. Applications only need manual construction
  * when they use a custom codec or historical upcasters.
+ *
+ * Decode fails before codec code runs when the persisted codec ID or object
+ * graph fingerprint differs from the registered decoder. A custom codec must
+ * therefore return the same `codecId()` declared by the message `#[Payload]`
+ * and a stable compatibility fingerprint when its bytes depend on an
+ * application-owned structural graph.
  *
  * @api application
  */
@@ -254,13 +290,21 @@ final readonly class MessageCodecs
             ?? new Payload();
         $codec = $this->encoders[$message::class]
             ?? throw new \LogicException('No encoder is registered for ' . $message::class . '.');
+        $registeredCodec = $codec->codecId();
+        if ($registeredCodec !== $payload->codec) {
+            throw new \LogicException(
+                'Encoder codec mismatch for message ' . $message::class . ' (' . $name . ' v' . $payload->version
+                . '): #[Payload] declares "' . $payload->codec . '", registered encoder declares "'
+                . $registeredCodec . '".',
+            );
+        }
 
         return new EncodedPayload(
             $name,
             $payload->version,
             $payload->codec,
             $codec->encode($message),
-            $codec instanceof PhpNativeMessageCodec ? $codec->compatibilityFingerprint() : null,
+            $codec->compatibilityFingerprint(),
         );
     }
 
@@ -280,6 +324,31 @@ final readonly class MessageCodecs
                 $payload->version,
             ));
 
+        $expectedCodec = $codec->codecId();
+        if ($payload->codec !== $expectedCodec) {
+            throw new PayloadCodecMismatch(
+                $payload->messageName,
+                $payload->version,
+                $expectedCodec,
+                $payload->codec,
+            );
+        }
+
+        $expectedFingerprint = $codec->compatibilityFingerprint();
+        $actualFingerprint = $payload->objectGraphFingerprint;
+        if (($expectedFingerprint === null) !== ($actualFingerprint === null)
+            || ($expectedFingerprint !== null
+                && $actualFingerprint !== null
+                && !hash_equals($expectedFingerprint, $actualFingerprint))) {
+            throw new PayloadObjectGraphMismatch(
+                $payload->messageName,
+                $payload->version,
+                $payload->codec,
+                $expectedFingerprint,
+                $actualFingerprint,
+            );
+        }
+
         return $codec->decode($payload->bytes);
     }
 }
@@ -295,6 +364,16 @@ final readonly class JsonMessageCodec implements MessageCodec
 {
     /** @param class-string<TMessage> $messageClass */
     public function __construct(private string $messageClass) {}
+
+    public function codecId(): string
+    {
+        return 'json';
+    }
+
+    public function compatibilityFingerprint(): ?string
+    {
+        return null;
+    }
 
     /** @param Message<mixed> $message */
     public function encode(Message $message): string
@@ -343,6 +422,11 @@ final readonly class PhpNativeMessageCodec implements MessageCodec
         private PhpNativeTypeGraph $typeGraph,
     ) {}
 
+    public function codecId(): string
+    {
+        return 'php-native';
+    }
+
     /** @param Message<mixed> $message */
     public function encode(Message $message): string
     {
@@ -370,7 +454,13 @@ final readonly class PhpNativeMessageCodec implements MessageCodec
 }
 
 /**
- *  Normalized per-message native serialization graph and compatibility hash.
+ * Normalized per-message native serialization graph and compatibility hash.
+ *
+ * Schema 2 fingerprints class identity plus serialization-relevant property
+ * structure, including declaring class, visibility, readonly state, normalized
+ * nullable type and default-value fingerprint. Built-in native codecs reject
+ * classes with active serialization or destruction hooks before producing this
+ * graph.
  *
  * @api application
  */
@@ -378,10 +468,20 @@ final readonly class PhpNativeTypeGraph
 {
     /**
      * @param list<class-string> $classes
-     * @param array<class-string, array<string, list<string>>> $properties
+     * @param array<class-string, array{parent: class-string|null, final: bool, readonly: bool, enum: bool}> $classMetadata
+     * @param array<class-string, array<string, array{
+     *     declaring_class: class-string,
+     *     visibility: 'public'|'protected'|'private',
+     *     readonly: bool,
+     *     type: string,
+     *     has_default: bool,
+     *     default_fingerprint: string|null,
+     *     concrete: list<class-string>
+     * }>> $properties
      */
     public function __construct(
         public array $classes,
+        public array $classMetadata,
         public array $properties,
         public string $fingerprint,
     ) {}
@@ -389,8 +489,9 @@ final readonly class PhpNativeTypeGraph
     public function toJson(): string
     {
         return json_encode([
-            'schema' => 1,
+            'schema' => 2,
             'classes' => $this->classes,
+            'class_metadata' => $this->classMetadata,
             'properties' => $this->properties,
             'fingerprint' => $this->fingerprint,
         ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n";
@@ -398,12 +499,21 @@ final readonly class PhpNativeTypeGraph
 }
 
 /**
- *  Compiles a minimal native-PHP allowed_classes graph from declared property types.
+ * Compiles a passive native-PHP allowed_classes graph from declared property types.
  *
  * @api application
  */
 final readonly class PhpNativeTypeGraphCompiler
 {
+    /** @var list<string> */
+    private const array UNSUPPORTED_METHODS = [
+        '__serialize',
+        '__unserialize',
+        '__sleep',
+        '__wakeup',
+        '__destruct',
+    ];
+
     /**
      * @param class-string<Message<mixed>> $messageClass
      * @param array<string, list<class-string>> $concretePaths property path to concrete types
@@ -414,34 +524,55 @@ final readonly class PhpNativeTypeGraphCompiler
             throw new \InvalidArgumentException('Native graph root must implement Message.');
         }
         $classes = [];
+        $classMetadata = [];
         $properties = [];
         $visiting = [];
-        $this->visit($messageClass, $messageClass, $concretePaths, $classes, $properties, $visiting);
+        $this->visit(
+            $messageClass,
+            $messageClass,
+            $concretePaths,
+            $classes,
+            $classMetadata,
+            $properties,
+            $visiting,
+        );
         $classList = array_keys($classes);
         sort($classList, SORT_STRING);
+        ksort($classMetadata, SORT_STRING);
         ksort($properties, SORT_STRING);
         foreach ($properties as &$propertyMap) {
             ksort($propertyMap, SORT_STRING);
-            foreach ($propertyMap as &$types) {
-                sort($types, SORT_STRING);
-            }
-            unset($types);
         }
         unset($propertyMap);
         $canonical = json_encode([
-            'schema' => 1,
+            'schema' => 2,
             'classes' => $classList,
+            'class_metadata' => $classMetadata,
             'properties' => $properties,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
 
-        return new PhpNativeTypeGraph($classList, $properties, hash('sha256', $canonical));
+        return new PhpNativeTypeGraph(
+            $classList,
+            $classMetadata,
+            $properties,
+            hash('sha256', $canonical),
+        );
     }
 
     /**
      * @param class-string $class
      * @param array<string, list<class-string>> $overrides
      * @param array<class-string, true> $classes
-     * @param array<class-string, array<string, list<string>>> $properties
+     * @param array<class-string, array{parent: class-string|null, final: bool, readonly: bool, enum: bool}> $classMetadata
+     * @param array<class-string, array<string, array{
+     *     declaring_class: class-string,
+     *     visibility: 'public'|'protected'|'private',
+     *     readonly: bool,
+     *     type: string,
+     *     has_default: bool,
+     *     default_fingerprint: string|null,
+     *     concrete: list<class-string>
+     * }>> $properties
      * @param array<class-string, true> $visiting
      */
     private function visit(
@@ -449,6 +580,7 @@ final readonly class PhpNativeTypeGraphCompiler
         string $path,
         array $overrides,
         array &$classes,
+        array &$classMetadata,
         array &$properties,
         array &$visiting,
     ): void {
@@ -458,17 +590,26 @@ final readonly class PhpNativeTypeGraphCompiler
         }
         $visiting[$class] = true;
         $reflection = new \ReflectionClass($class);
+        $this->assertPassiveGraphClass($reflection);
+        $parent = $reflection->getParentClass();
+        $classMetadata[$class] = [
+            'parent' => $parent instanceof \ReflectionClass ? $parent->getName() : null,
+            'final' => $reflection->isFinal(),
+            'readonly' => $reflection->isReadOnly(),
+            'enum' => $reflection->isEnum(),
+        ];
         foreach ($reflection->getProperties() as $property) {
             if ($property->isStatic()) {
                 continue;
             }
             $propertyPath = $path . '.' . $property->getName();
-            $types = $this->typeNames($property->getType());
+            $types = $this->typeNames($property->getType(), $property->getDeclaringClass());
+            $objectTypes = array_values(array_filter(
+                $types,
+                static fn(string $type): bool => class_exists($type) || interface_exists($type),
+            ));
             $concrete = $overrides[$propertyPath] ?? [];
-            foreach ($types as $type) {
-                if (!class_exists($type) && !interface_exists($type)) {
-                    continue;
-                }
+            foreach ($objectTypes as $type) {
                 $typeReflection = new \ReflectionClass($type);
                 if (($typeReflection->isInterface() || $typeReflection->isAbstract()) && $concrete === []) {
                     throw new \LogicException('Native graph path requires concrete types: ' . $propertyPath);
@@ -478,28 +619,57 @@ final readonly class PhpNativeTypeGraphCompiler
                 }
             }
             $concrete = array_values(array_unique($concrete));
-            $properties[$class][$property->getName()] = $concrete === [] ? $types : $concrete;
+            sort($concrete, SORT_STRING);
+            $properties[$class][$property->getName()] = [
+                'declaring_class' => $property->getDeclaringClass()->getName(),
+                'visibility' => $this->visibility($property),
+                'readonly' => $property->isReadOnly(),
+                'type' => $this->typeDescriptor($property->getType(), $property->getDeclaringClass()),
+                'has_default' => $property->hasDefaultValue(),
+                'default_fingerprint' => $property->hasDefaultValue()
+                    ? hash('sha256', serialize($property->getDefaultValue()))
+                    : null,
+                'concrete' => $concrete,
+            ];
             foreach ($concrete as $implementation) {
                 if (!class_exists($implementation)) {
                     throw new \LogicException('Native graph concrete type does not exist: ' . $implementation);
                 }
-                $this->visit($implementation, $propertyPath, $overrides, $classes, $properties, $visiting);
+                if ($objectTypes !== [] && !$this->matchesObjectType($implementation, $objectTypes)) {
+                    throw new \LogicException(
+                        'Native graph concrete type ' . $implementation . ' is incompatible with path '
+                        . $propertyPath . ' declared as ' . implode('|', $objectTypes) . '.',
+                    );
+                }
+                $this->visit(
+                    $implementation,
+                    $propertyPath,
+                    $overrides,
+                    $classes,
+                    $classMetadata,
+                    $properties,
+                    $visiting,
+                );
             }
         }
         unset($visiting[$class]);
     }
 
-    /** @return list<string> */
-    private function typeNames(?\ReflectionType $type): array
+    /**
+     * @param \ReflectionClass<object> $declaringClass
+     *
+     * @return list<string>
+     */
+    private function typeNames(?\ReflectionType $type, \ReflectionClass $declaringClass): array
     {
         if ($type instanceof \ReflectionNamedType) {
-            return [$type->getName()];
+            return [$this->typeName($type, $declaringClass)];
         }
         if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
             $names = [];
             foreach ($type->getTypes() as $part) {
                 if ($part instanceof \ReflectionNamedType) {
-                    $names[] = $part->getName();
+                    $names[] = $this->typeName($part, $declaringClass);
                 }
             }
 
@@ -507,5 +677,88 @@ final readonly class PhpNativeTypeGraphCompiler
         }
 
         return [];
+    }
+
+    /** @param \ReflectionClass<object> $declaringClass */
+    private function typeDescriptor(?\ReflectionType $type, \ReflectionClass $declaringClass): string
+    {
+        if (!$type instanceof \ReflectionType) {
+            return 'mixed';
+        }
+        if ($type instanceof \ReflectionNamedType) {
+            $name = $this->typeName($type, $declaringClass);
+
+            return $type->allowsNull() && $name !== 'mixed' && $name !== 'null' ? '?' . $name : $name;
+        }
+        if (!$type instanceof \ReflectionUnionType && !$type instanceof \ReflectionIntersectionType) {
+            return 'mixed';
+        }
+
+        $names = [];
+        foreach ($type->getTypes() as $part) {
+            if ($part instanceof \ReflectionNamedType) {
+                $names[] = $this->typeName($part, $declaringClass);
+            }
+        }
+        sort($names, SORT_STRING);
+
+        return implode($type instanceof \ReflectionUnionType ? '|' : '&', $names);
+    }
+
+    /** @param \ReflectionClass<object> $declaringClass */
+    private function typeName(\ReflectionNamedType $type, \ReflectionClass $declaringClass): string
+    {
+        $parent = $declaringClass->getParentClass();
+
+        return match ($type->getName()) {
+            'self', 'static' => $declaringClass->getName(),
+            'parent' => $parent instanceof \ReflectionClass ? $parent->getName() : 'parent',
+            default => $type->getName(),
+        };
+    }
+
+    /** @return 'public'|'protected'|'private' */
+    private function visibility(\ReflectionProperty $property): string
+    {
+        return match (true) {
+            $property->isPublic() => 'public',
+            $property->isProtected() => 'protected',
+            default => 'private',
+        };
+    }
+
+    /**
+     * @param class-string       $implementation
+     * @param list<class-string> $types
+     */
+    private function matchesObjectType(string $implementation, array $types): bool
+    {
+        foreach ($types as $type) {
+            if (is_a($implementation, $type, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param \ReflectionClass<object> $class */
+    private function assertPassiveGraphClass(\ReflectionClass $class): void
+    {
+        if ($class->implementsInterface(\Serializable::class)) {
+            throw new \LogicException(
+                'Native graph class ' . $class->getName()
+                . ' implements unsupported Serializable; built-in php-native codec only accepts passive property graphs. '
+                . 'Use JSON or a custom codec.',
+            );
+        }
+        foreach (self::UNSUPPORTED_METHODS as $method) {
+            if ($class->hasMethod($method)) {
+                throw new \LogicException(
+                    'Native graph class ' . $class->getName() . ' declares unsupported method ' . $method
+                    . '; built-in php-native codec only accepts passive property graphs. Use JSON or a custom codec.',
+                );
+            }
+        }
     }
 }

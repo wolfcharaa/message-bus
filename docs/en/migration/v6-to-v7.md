@@ -1,6 +1,6 @@
 ---
 doc_id: migration.v6-to-v7
-contract_revision: 4
+contract_revision: 5
 ---
 
 # Migrating v6 to v7
@@ -42,5 +42,12 @@ V7 is an intentional breaking redesign with no shims for Envelope, Flow, executi
 - Perform durable cutover offline: stop producers, drain workers, prove zero running, dry-run the importer, apply v7 schema, import, backfill, and verify.
 
 - After the first v7 acceptance, recovery is forward-only; legacy tables remain read-only until a separate application migration removes them.
+
+- The release following beta.5 makes persisted codec compatibility fail
+  closed. Custom `MessageCodec` implementations must add `codecId()` and
+  `compatibilityFingerprint()`. The built-in PHP-native fingerprint moves to
+  schema 2 and rejects active serialization/destruction hooks. Drain or
+  explicitly migrate retained beta.5 native rows before rollout; a beta.5
+  fingerprint is not silently accepted as schema 2.
 
 Exact signatures are listed in the [public API](../reference/public-api.md); if they conflict, the source manifest is normative.
