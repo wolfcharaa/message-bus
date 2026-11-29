@@ -11,15 +11,22 @@ use Wolfcharaa\MessageBus\Attribute\Delivery;
 use Wolfcharaa\MessageBus\Attribute\Handler;
 use Wolfcharaa\MessageBus\Attribute\MessageName;
 use Wolfcharaa\MessageBus\Attribute\Payload;
+use Wolfcharaa\MessageBus\Codec\EncodedPayload;
 use Wolfcharaa\MessageBus\Codec\JsonMessageCodec;
 use Wolfcharaa\MessageBus\Codec\MessageCodecs;
 use Wolfcharaa\MessageBus\Contract\Command;
 use Wolfcharaa\MessageBus\DefaultMessageBus;
+use Wolfcharaa\MessageBus\Delivery\DeliveryDraft;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
 use Wolfcharaa\MessageBus\Delivery\DeliveryState;
 use Wolfcharaa\MessageBus\DurableRuntime;
 use Wolfcharaa\MessageBus\HandlerServices;
+use Wolfcharaa\MessageBus\Identity\CorrelationId;
+use Wolfcharaa\MessageBus\Identity\DeliveryId;
+use Wolfcharaa\MessageBus\Identity\MessageId;
+use Wolfcharaa\MessageBus\Metadata\MessageMetadata;
+use Wolfcharaa\MessageBus\Observability\FailureStage;
 use Wolfcharaa\MessageBus\Receipt\CommandReceipt;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
@@ -154,6 +161,105 @@ final class PcntlWorkerSupervisorTest extends TestCase
 
         self::assertSame(DeliveryState::Failed, $backend->status($deliveryId)?->state);
         self::assertFileDoesNotExist($marker);
+    }
+
+    public function testSupervisorIdentityValidationNamesTheExactInvalidField(): void
+    {
+        [$runtime, $childFactory] = $this->minimalWorkerRuntime(new InMemoryDeliveryBackend());
+        $cases = [
+            'empty build ID' => [
+                static fn(): PcntlWorkerSupervisor => new PcntlWorkerSupervisor(
+                    $runtime,
+                    $childFactory,
+                    buildId: '',
+                ),
+                'Worker supervisor buildId must not be empty.',
+            ],
+            'malformed registry hash' => [
+                static fn(): PcntlWorkerSupervisor => new PcntlWorkerSupervisor(
+                    $runtime,
+                    $childFactory,
+                    registryHash: 'NOT-A-SHA-256-DIGEST',
+                ),
+                'Worker supervisor registryHash must be a lowercase SHA-256 digest.',
+            ],
+        ];
+
+        foreach ($cases as $case => [$operation, $message]) {
+            try {
+                $operation();
+                self::fail('Invalid worker supervisor identity was accepted: ' . $case);
+            } catch (\InvalidArgumentException $failure) {
+                self::assertSame($message, $failure->getMessage(), $case);
+            }
+        }
+    }
+
+    public function testHeartbeatLongerThanLeaseSafetyWindowIsSettledAndExplained(): void
+    {
+        $backend = new InMemoryDeliveryBackend();
+        [$runtime, $childFactory] = $this->minimalWorkerRuntime($backend);
+        $deliveryId = new DeliveryId('delivery:' . hash('sha256', 'heartbeat-lease-window'));
+        $backend->accept(new DeliveryDraft(
+            $deliveryId,
+            new MessageMetadata(
+                new MessageId('message:' . hash('sha256', 'heartbeat-lease-window')),
+                new CorrelationId('correlation:' . hash('sha256', 'heartbeat-lease-window')),
+                null,
+                new \DateTimeImmutable('2026-11-29T10:00:00+00:00'),
+            ),
+            new EncodedPayload('process.command', 1, 'json', '{}'),
+            'process.command',
+            ProcessCommandHandler::class,
+            '__invoke',
+            TestWorkerProfile::Default->value,
+            new DeliveryPolicy(TestDeliveryPolicy::Default, leaseSeconds: 1),
+        ));
+        $supervisor = new PcntlWorkerSupervisor(
+            $runtime,
+            $childFactory,
+            process: new ForkFailureProcessSystem(),
+        );
+
+        try {
+            $supervisor->run(new WorkerProfile(TestWorkerProfile::Default, stopWhenEmpty: true));
+            self::fail('Heartbeat longer than one third of the delivery lease was accepted.');
+        } catch (\InvalidArgumentException $failure) {
+            self::assertSame(
+                'Worker heartbeat must not exceed one third of the attempt lease.',
+                $failure->getMessage(),
+            );
+        }
+
+        $status = $backend->status($deliveryId);
+        self::assertNotNull($status);
+        self::assertSame(DeliveryState::Failed, $status->state);
+        self::assertSame(FailureStage::WorkerFork, $status->lastFailure?->stage);
+    }
+
+    /** @return array{DeliveryWorkerRuntime, ResettingChildExecutionFactory} */
+    private function minimalWorkerRuntime(InMemoryDeliveryBackend $backend): array
+    {
+        $registry = new CompiledRegistry([], 'worker-validation-fixture');
+        $services = new HandlerServices([]);
+        $codecs = new MessageCodecs([], []);
+        $bus = new DefaultMessageBus($registry, $services, new DeliveryRoutes([]));
+        $runtime = new DeliveryWorkerRuntime($backend, $codecs, $registry, $services, $bus);
+
+        return [
+            $runtime,
+            new ResettingChildExecutionFactory(new FixedProcessChildRuntimeBuilder($runtime), []),
+        ];
+    }
+}
+
+final readonly class FixedProcessChildRuntimeBuilder implements ChildRuntimeBuilder
+{
+    public function __construct(private DeliveryWorkerRuntime $runtime) {}
+
+    public function create(): DeliveryWorkerRuntime
+    {
+        return $this->runtime;
     }
 }
 

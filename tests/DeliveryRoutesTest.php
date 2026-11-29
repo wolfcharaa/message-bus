@@ -212,6 +212,17 @@ final class DeliveryRoutesTest extends TestCase
                 . IntegerDeliveryPolicy::class . '::Invalid must be backed by a non-empty string; got int.',
             \InvalidArgumentException::class,
         ];
+
+        $invalidProfileMethod = InvalidDeliveryProfileHandler::class . '::__invoke';
+        yield 'MBC012 invalid worker profile' => [[
+            InvalidDeliveryProfileCommand::class,
+            InvalidDeliveryProfileHandler::class,
+        ], 'MBC012', 'command.invalid-delivery-profile',
+            'a valid #[Delivery] attribute on handler ' . $invalidProfileMethod,
+            'attribute construction threw InvalidArgumentException: Delivery profile '
+                . IntegerWorkerProfile::class . '::Invalid must be backed by a non-empty string; got int.',
+            \InvalidArgumentException::class,
+        ];
     }
 
     /** @return list<string> */
@@ -293,4 +304,14 @@ final readonly class InvalidDeliveryHandler
     #[Handler(bindingId: 'command.invalid-delivery')]
     #[Delivery(TestWorkerProfile::Default, IntegerDeliveryPolicy::Invalid)]
     public function __invoke(InvalidDeliveryCommand $command): void {}
+}
+
+#[MessageName('test.invalid-delivery-profile')]
+final readonly class InvalidDeliveryProfileCommand implements Command {}
+
+final readonly class InvalidDeliveryProfileHandler
+{
+    #[Handler(bindingId: 'command.invalid-delivery-profile')]
+    #[Delivery(IntegerWorkerProfile::Invalid, TestDeliveryPolicy::Default)]
+    public function __invoke(InvalidDeliveryProfileCommand $command): void {}
 }

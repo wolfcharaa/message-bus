@@ -294,6 +294,24 @@ final class AdditionalRuntimeTest extends TestCase
                     . '::Invalid must be backed by a non-empty string; got int.',
             ],
             [
+                static fn(): DeliveryDraft => new DeliveryDraft(
+                    new DeliveryId('delivery:' . hash('sha256', 'empty-profile')),
+                    new MessageMetadata(
+                        new MessageId('message:' . hash('sha256', 'empty-profile')),
+                        new CorrelationId('correlation:' . hash('sha256', 'empty-profile')),
+                        null,
+                        new \DateTimeImmutable('2026-11-22T10:00:00+00:00'),
+                    ),
+                    new EncodedPayload('test.command', 1, 'json', '{}'),
+                    'target',
+                    'Handler',
+                    '__invoke',
+                    '',
+                    new DeliveryPolicy(TestDeliveryPolicy::Default),
+                ),
+                'DeliveryDraft profile must not be empty.',
+            ],
+            [
                 static fn(): RegistryDiagnostic => new RegistryDiagnostic(
                     'x',
                     DiagnosticSeverity::Error,
@@ -484,6 +502,17 @@ final class AdditionalRuntimeTest extends TestCase
         $policies = new DeliveryPolicies([$policy]);
         self::assertSame($policy, $policies->get(TestDeliveryPolicy::Default));
         self::assertSame($policy, $policies->getByValue('default'));
+
+        try {
+            $policies->getByValue('missing-policy');
+            self::fail('Unknown delivery policy backed value was accepted.');
+        } catch (\LogicException $failure) {
+            self::assertSame(
+                'Unknown delivery policy value "missing-policy"; registered policies: '
+                    . TestDeliveryPolicy::class . '::Default ("default").',
+                $failure->getMessage(),
+            );
+        }
 
         foreach ([
             static fn(): DeliveryPolicies => new DeliveryPolicies([$policy, $policy]),

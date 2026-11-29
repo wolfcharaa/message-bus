@@ -215,6 +215,79 @@ final class RegistryArtifactValidationTest extends TestCase
             self::assertNull($failure->getPrevious());
         }
     }
+
+    public function testMalformedDeliveryMetadataAndMiddlewareNameTheExactArtifactLocation(): void
+    {
+        $base = [
+            'id' => ArtifactValidationQuery::class,
+            'message_class' => ArtifactValidationQuery::class,
+            'role' => 'query',
+            'handler_class' => ArtifactValidationHandler::class,
+            'handler_method' => '__invoke',
+            'context_class' => null,
+            'subscription_id' => null,
+            'middleware' => [],
+            'delivery_profile_class' => TestWorkerProfile::class,
+            'delivery_profile_case' => TestWorkerProfile::Default->name,
+            'delivery_profile_value' => TestWorkerProfile::Default->value,
+            'delivery_policy_class' => TestDeliveryPolicy::class,
+            'delivery_policy_case' => TestDeliveryPolicy::Default->name,
+            'delivery_policy_value' => TestDeliveryPolicy::Default->value,
+        ];
+        $cases = [
+            'route with only a profile' => [[
+                ...$base,
+                'delivery_policy_class' => null,
+                'delivery_policy_case' => null,
+                'delivery_policy_value' => null,
+            ], 'Compiled registry binding #0 delivery route must contain both a worker profile enum '
+                . 'and a delivery policy enum.'],
+            'incomplete profile tuple' => [[
+                ...$base,
+                'delivery_profile_value' => null,
+            ], 'Compiled registry binding #0 delivery_profile must contain class, case, and string value together.'],
+            'missing profile case' => [[
+                ...$base,
+                'delivery_profile_case' => 'MissingCase',
+            ], 'Compiled registry binding #0 delivery_profile_case "MissingCase" does not exist on enum '
+                . TestWorkerProfile::class . '.'],
+            'integer-backed profile case' => [[
+                ...$base,
+                'delivery_profile_class' => IntegerWorkerProfile::class,
+                'delivery_profile_case' => IntegerWorkerProfile::Invalid->name,
+                'delivery_profile_value' => '1',
+            ], 'Compiled registry binding #0 delivery_profile '
+                . IntegerWorkerProfile::class . '::Invalid must be backed by a non-empty string.'],
+            'middleware object instead of list' => [[
+                ...$base,
+                'middleware' => ['first' => HandlerMiddleware::class],
+            ], 'Compiled registry field must be a list of strings: middleware'],
+            'non-string middleware item' => [[
+                ...$base,
+                'middleware' => [42],
+            ], 'Compiled registry field must be a list of strings: middleware'],
+        ];
+
+        foreach ($cases as $case => [$binding, $message]) {
+            try {
+                $this->artifactWithUncheckedBinding($binding)->registry();
+                self::fail('Malformed registry artifact was accepted: ' . $case);
+            } catch (\UnexpectedValueException $failure) {
+                self::assertSame($message, $failure->getMessage(), $case);
+                self::assertNull($failure->getPrevious(), $case);
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $binding */
+    private function artifactWithUncheckedBinding(array $binding): RegistryArtifact
+    {
+        // Deliberately bypass the constructor PHPDoc to emulate corrupted persisted artifacts.
+        /** @var list<array<string, bool|int|string|list<string>|null>> $bindings */
+        $bindings = [$binding];
+
+        return new RegistryArtifact('fingerprint', $bindings, null, 'unchecked-in-memory-hash');
+    }
 }
 
 /** @implements Query<string> */
