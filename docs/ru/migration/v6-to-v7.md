@@ -44,7 +44,7 @@ V7 — intentional breaking redesign без shims для Envelope, Flow, executi
 
 - После первой v7 acceptance rollback только forward; legacy tables остаются read-only до отдельной application migration.
 
-- Релиз после beta.5 переводит persisted codec compatibility в fail-closed
+- Beta.6 переводит persisted codec compatibility в fail-closed
   режим. Custom implementations `MessageCodec` должны добавить `codecId()` и
   `compatibilityFingerprint()`. Встроенный PHP-native fingerprint переходит на
   schema 2 и отклоняет активные serialization/destruction hooks. Перед rollout

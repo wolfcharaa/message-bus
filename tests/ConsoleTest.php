@@ -30,7 +30,7 @@ final class ConsoleTest extends TestCase
     public function testStandaloneConsoleReportsTheCanonicalLibraryVersion(): void
     {
         self::assertSame(
-            '7.0.0-beta.5',
+            '7.0.0-beta.6',
             Console::registry(
                 new RegistryCompiler(),
                 new ExplicitClassSource([]),
@@ -301,7 +301,7 @@ final class ConsoleTest extends TestCase
             self::assertSame('doctor', $payload['command'] ?? null);
             self::assertSame('pass', $payload['status'] ?? null);
             self::assertTrue($payload['ready'] ?? false);
-            self::assertSame('7.0.0-beta.5', $library['version'] ?? null);
+            self::assertSame('7.0.0-beta.6', $library['version'] ?? null);
             self::assertSame($registry->fingerprint, $registryPayload['fingerprint'] ?? null);
             self::assertSame('release-1', $registryPayload['build_id'] ?? null);
             self::assertSame(1, $registryPayload['messages'] ?? null);

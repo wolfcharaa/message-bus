@@ -43,7 +43,7 @@ V7 is an intentional breaking redesign with no shims for Envelope, Flow, executi
 
 - After the first v7 acceptance, recovery is forward-only; legacy tables remain read-only until a separate application migration removes them.
 
-- The release following beta.5 makes persisted codec compatibility fail
+- Beta.6 makes persisted codec compatibility fail
   closed. Custom `MessageCodec` implementations must add `codecId()` and
   `compatibilityFingerprint()`. The built-in PHP-native fingerprint moves to
   schema 2 and rejects active serialization/destruction hooks. Drain or

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 7.0.0-beta.6 — 2026-11-29
+
 - Made persisted codec compatibility fail closed before decoder invocation:
   stored codec IDs and object-graph fingerprints must exactly match the
   registered message/version decoder, with typed actionable mismatch errors
