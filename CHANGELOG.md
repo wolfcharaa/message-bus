@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.0-beta.9 — 2026-11-30
 
 - Replaced the non-inherited durable Composer-script instruction with the exact
   installed vendor example command, its PostgreSQL inputs, and observable JSON
