@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.0 — 2026-11-30
 
 - Froze the complete beta.9 public API and persisted/CLI identifiers as the
   stable 7.0 compatibility baseline, including backed-enum values. CI now
