@@ -17,9 +17,11 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryStatus;
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyMaintenance;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
+use Wolfcharaa\MessageBus\Internal\Diagnostics\DiagnosticAdviceCatalog;
 use Wolfcharaa\MessageBus\Internal\LibraryVersion;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
@@ -56,39 +58,54 @@ abstract class JsonCommand extends Command
             return;
         }
         foreach ($document as $key => $value) {
+            if ($key === 'diagnostics' && \is_array($value)) {
+                $this->renderDiagnostics($output, $value);
+
+                continue;
+            }
+            if ($key === 'error' && \is_array($value) && !array_is_list($value)) {
+                $this->renderError($output, $value);
+
+                continue;
+            }
+            if ($key === 'delivery' && \is_array($value) && \array_key_exists('last_failure', $value)) {
+                $this->renderDeliveryStatus($output, $value);
+
+                continue;
+            }
             $output->writeln($key . ': ' . (\is_scalar($value) ? (string) $value : json_encode($value, JSON_THROW_ON_ERROR)));
         }
     }
 
-    /** @return array{error: array{code: string, type: string, stage: string, message: string, exception_type: class-string, subject: array{type: string, id: string}|null}} */
+    /**
+     * @return array{error: array{code: string, type: string, stage: string, message: string, exception_type: class-string, subject: array{type: string, id: string}|null}}
+     */
     protected function failurePayload(
         \Throwable $failure,
         string $stage,
         ?string $subjectType = null,
         ?string $subjectId = null,
     ): array {
-        [$code, $type, $message] = match (true) {
+        [$code, $type] = match (true) {
             $failure instanceof \InvalidArgumentException, $failure instanceof \ValueError => [
                 'MBCLI001',
                 'invalid_input',
-                'Command input validation failed.',
             ],
             $failure instanceof \LogicException => [
                 'MBCLI002',
                 'state_conflict',
-                'Command cannot be applied to the current retained state.',
             ],
             $failure instanceof \PDOException => [
                 'MBCLI003',
                 'backend_failure',
-                'Command backend operation failed.',
             ],
             default => [
                 'MBCLI004',
                 'internal_failure',
-                'Command failed unexpectedly.',
             ],
         };
+        $summary = $this->cliSummary($code) ?? 'Command failed.';
+        $advice = DiagnosticAdviceCatalog::for($code);
 
         return ['error' => [
             'code' => $code,
@@ -96,17 +113,168 @@ abstract class JsonCommand extends Command
             'stage' => $stage,
             'message' => $this->detailedFailureMessage(
                 $code,
-                $message,
+                $summary,
                 $stage,
                 $failure::class,
                 $subjectType,
                 $subjectId,
+                $advice->owner->value,
+                $advice->cause,
+                $advice->remediation,
+                $advice->verification,
+                $advice->retryGuidance,
             ),
             'exception_type' => $failure::class,
             'subject' => $subjectType !== null && $subjectId !== null
                 ? ['type' => $subjectType, 'id' => $subjectId]
                 : null,
         ]];
+    }
+
+    /** @param array<mixed> $diagnostics */
+    private function renderDiagnostics(OutputInterface $output, array $diagnostics): void
+    {
+        $output->writeln('diagnostics: ' . \count($diagnostics));
+        foreach ($diagnostics as $index => $diagnostic) {
+            if (!\is_array($diagnostic)) {
+                $output->writeln('  ' . ((int) $index + 1) . '. invalid diagnostic payload');
+
+                continue;
+            }
+
+            $code = $this->arrayString($diagnostic, 'code') ?? 'UNKNOWN';
+            $severity = strtoupper($this->arrayString($diagnostic, 'severity') ?? 'error');
+            $summary = $this->arrayString($diagnostic, 'summary')
+                ?? $this->arrayString($diagnostic, 'message')
+                ?? 'Diagnostic has no summary.';
+            $output->writeln(\sprintf(
+                '  %d. %s [%s] %s',
+                (int) $index + 1,
+                $severity,
+                $code,
+                $summary,
+            ));
+
+            $symbol = $this->arrayString($diagnostic, 'symbol');
+            if ($symbol !== null) {
+                $output->writeln('     subject: '
+                    . ($this->arrayString($diagnostic, 'subject_kind') ?? 'symbol') . ' "' . $symbol . '"');
+            }
+            foreach ([
+                'source_path' => 'source',
+                'expected' => 'expected',
+                'actual' => 'actual',
+                'cause_class' => 'cause_class',
+                'owner' => 'owner',
+                'cause' => 'cause',
+                'remediation' => 'fix',
+                'verification' => 'verify',
+                'retry_guidance' => 'retry',
+            ] as $field => $label) {
+                $value = $this->arrayString($diagnostic, $field);
+                if ($value !== null) {
+                    $output->writeln('     ' . $label . ': ' . $value);
+                }
+            }
+        }
+    }
+
+    /** @param array<mixed> $error */
+    private function renderError(OutputInterface $output, array $error): void
+    {
+        $code = $this->arrayString($error, 'code') ?? 'UNKNOWN';
+        $summary = $this->cliSummary($code)
+            ?? $this->arrayString($error, 'message')
+            ?? 'Command failed.';
+        $advice = DiagnosticAdviceCatalog::tryFor($code);
+        $output->writeln('error: [' . $code . '] ' . $summary);
+        foreach (['type', 'stage', 'exception_type'] as $field) {
+            $value = $this->arrayString($error, $field);
+            if ($value !== null) {
+                $output->writeln('  ' . $field . ': ' . $value);
+            }
+        }
+
+        $subject = $error['subject'] ?? null;
+        if (\is_array($subject)) {
+            $type = $this->arrayString($subject, 'type');
+            $id = $this->arrayString($subject, 'id');
+            if ($type !== null && $id !== null) {
+                $output->writeln('  subject: ' . $type . ' "' . $id . '"');
+            }
+        }
+        if ($advice instanceof DiagnosticAdvice) {
+            foreach ($advice->normalized() as $field => $value) {
+                $label = match ($field) {
+                    'remediation' => 'fix',
+                    'verification' => 'verify',
+                    'retry_guidance' => 'retry',
+                    default => $field,
+                };
+                $output->writeln('  ' . $label . ': ' . $value);
+            }
+        }
+    }
+
+    /** @param array<mixed> $delivery */
+    private function renderDeliveryStatus(OutputInterface $output, array $delivery): void
+    {
+        $output->writeln('delivery:');
+        foreach ($delivery as $field => $value) {
+            if ($field === 'last_failure') {
+                continue;
+            }
+            $output->writeln('  ' . $field . ': ' . (\is_scalar($value) ? (string) $value : 'null'));
+        }
+
+        $failure = $delivery['last_failure'] ?? null;
+        if (!\is_array($failure) || array_is_list($failure)) {
+            $output->writeln('  last_failure: none');
+
+            return;
+        }
+
+        $code = $this->arrayString($failure, 'code') ?? 'UNKNOWN';
+        $summary = $this->arrayString($failure, 'summary') ?? 'Runtime failure has no summary.';
+        $heading = str_starts_with($summary, '[' . $code . ']')
+            ? $summary
+            : '[' . $code . '] ' . $summary;
+        $output->writeln('  last_failure: ' . $heading);
+        foreach ([
+            'stage' => 'stage',
+            'failure_class' => 'failure_class',
+            'related_failure_class' => 'related_failure_class',
+            'fingerprint' => 'fingerprint',
+            'owner' => 'owner',
+            'cause' => 'cause',
+            'remediation' => 'fix',
+            'verification' => 'verify',
+            'retry_guidance' => 'retry',
+        ] as $field => $label) {
+            $value = $this->arrayString($failure, $field);
+            if ($value !== null) {
+                $output->writeln('    ' . $label . ': ' . $value);
+            }
+        }
+    }
+
+    /** @param array<mixed> $values */
+    private function arrayString(array $values, string $key): ?string
+    {
+        $value = $values[$key] ?? null;
+
+        return \is_string($value) && $value !== '' ? $value : null;
+    }
+
+    private function cliSummary(string $code): ?string
+    {
+        return match ($code) {
+            'MBCLI001' => 'Command input validation failed.',
+            'MBCLI002' => 'Command cannot be applied to the current retained state.',
+            'MBCLI003' => 'Command backend operation failed.',
+            'MBCLI004' => 'Command failed unexpectedly.',
+            default => null,
+        };
     }
 
     /** @param class-string $failureClass */
@@ -117,6 +285,11 @@ abstract class JsonCommand extends Command
         string $failureClass,
         ?string $subjectType,
         ?string $subjectId,
+        string $owner,
+        string $cause,
+        string $remediation,
+        string $verification,
+        string $retryGuidance,
     ): string {
         $parts = [
             '[' . $code . '] ' . $summary,
@@ -126,6 +299,11 @@ abstract class JsonCommand extends Command
             $parts[] = 'Subject: ' . $subjectType . ' "' . $subjectId . '"';
         }
         $parts[] = 'Exception type: ' . $failureClass;
+        $parts[] = 'Owner: ' . $owner;
+        $parts[] = 'Cause: ' . $cause;
+        $parts[] = 'Fix: ' . $remediation;
+        $parts[] = 'Verify: ' . $verification;
+        $parts[] = 'Retry: ' . $retryGuidance;
 
         return implode(' ', array_map(
             static fn(string $part): string => rtrim($part, ". \t\n\r\0\x0B") . '.',

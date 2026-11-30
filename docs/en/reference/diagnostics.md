@@ -1,16 +1,18 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 11
+contract_revision: 13
 ---
 
 # Diagnostics reference
 
 <a href="../../ru/reference/diagnostics.md">Русская версия</a>
 
-This is the complete reference for the library-owned `MBR`, `MBC`, `MBD`, and `MBCLI` codes. A code identifies a stable rule. The English `message` is self-contained: it repeats the code, exact class/method/target, expected state, and observed state. Automation should still compare structured fields rather than parse prose.
+This is the complete reference for the library-owned `MBR`, `MBC`, `MBD`, and `MBCLI` codes. A code identifies a stable rule. The diagnostic itself names the owner, cause, correction, verification, and retry condition; registry diagnostic JSON also keeps its self-contained English `message`. The stable CLI error JSON shape remains unchanged. Automation should compare structured fields rather than parse prose.
 
 For the safe response sequence rather than code lookup alone, start with the
 [diagnostic troubleshooting guide](../guides/troubleshooting-diagnostics.md).
+The incorrect and corrected fragment for every code is in the
+[diagnostic examples catalog](../guides/diagnostic-examples.md).
 
 ## Reading a diagnostic
 
@@ -19,19 +21,33 @@ A registry diagnostic contains:
 - `code` and `rule`: stable rule identifier;
 - `severity`: `error` or `warning`;
 - `message`: complete human-readable explanation;
+- `summary`: concise statement of what the library observed;
+- `owner`: the first responsible boundary from `DiagnosticOwner`, not an assignment of legal blame;
+- `cause`: a safe explanation without payloads, secrets, or arbitrary exception messages;
+- `remediation`: the concrete developer or operator correction;
+- `verification`: the smallest check after correction;
+- `retry_guidance`: the safe retry rule or an explicit warning against blind retry;
 - `symbol`: class, `Class::method`, message name, context class, or target that failed;
 - `subject_kind`: `symbol` for compiler rules or `target` for runtime configuration;
 - `expected` and `actual`: violated contract and observed declaration/configuration;
 - `cause_class`: original scanner/autoload/attribute exception class;
 - `source_path`: exact declaration/configuration file when the failure is file-bound.
 
-A private static handler, for example, produces:
+A private static handler in human-readable CLI output, for example, produces:
 
 ```text
-[MBR002] A method marked as a handler has an invalid attribute count, visibility, or static modifier. Subject: App\QueryHandler::handle. Expected: exactly 1 #[Handler] attribute on a public non-static method. Actual: 1 #[Handler] attribute(s), private, static.
+1. ERROR [MBR002] A method marked as a handler has an invalid attribute count, visibility, or static modifier.
+   subject: symbol "App\QueryHandler::handle"
+   expected: exactly 1 #[Handler] attribute on a public non-static method
+   actual: 1 #[Handler] attribute(s), private, static
+   owner: application_developer
+   cause: A handler method has the wrong attribute count, visibility, or static modifier.
+   fix: Leave exactly one #[Handler] on one public non-static method.
+   verify: Rebuild the registry artifact and run registry:check; this code must no longer be emitted.
+   retry: Do not start producers or workers until registry verification passes.
 ```
 
-`RegistryCompilationResult::requireRegistry()` includes every error message in `InvalidMessageBusConfiguration::getMessage()`, exposes the typed list through `InvalidMessageBusConfiguration::$diagnostics`, and exposes the first throwable through `getPrevious()`. A library exception therefore does not swallow a DI/autoload/scanner error.
+`RegistryCompilationResult::requireRegistry()` keeps its exception text concise: it shows the first code, subject, summary, and correction, then directs the developer to `registry:check` for the complete list. The full typed list remains available through `InvalidMessageBusConfiguration::$diagnostics`, and the first throwable through `getPrevious()`. A library exception therefore does not swallow a DI/autoload/scanner error or repeat every structured field in a stack trace.
 
 ## Registry compiler (`MBR`)
 
@@ -41,7 +57,7 @@ A private static handler, for example, produces:
 | `MBR002` | A method has `#[Handler]`, but the attribute count is not one, the method is not public, or it is static; `symbol` is `Class::method` and `actual` lists count, visibility, and modifier. | Leave exactly one `#[Handler]` on one public non-static method. |
 | `MBR003` | A handler has zero or more than two parameters; `actual` is the exact count. | Declare one message parameter and, only when required, one context parameter. |
 | `MBR004` | The first parameter type is missing, built-in, union/intersection, not loadable, or does not implement `Message`; `actual` is the declared reflection type. | Use one named, Composer-loadable class implementing exactly one message role. |
-| `MBR005` | The second parameter is not one named, loadable subclass of `MessageContext`; `actual` is its declared type. | Type it with the intended `MessageContext` subclass. |
+| `MBR005` | The second parameter is not one named, loadable `MessageContext` subtype; `actual` is its declared type. | Type it with the exact application context interface/class. |
 | `MBR006` | A valid context class has no exact factory in `MessageContextFactoryResolver`; `symbol` is the context class. | Register a factory for that exact class; a parent or sibling does not match. |
 | `MBR007` | A Command or Event handler does not explicitly return `void`; `actual` is its type or `not declared`. | Add an explicit `: void`. |
 | `MBR008` | A Query or Request handler has no return type. | Declare the result type promised by the message contract. |
@@ -52,7 +68,7 @@ A private static handler, for example, produces:
 | `MBR013` | A message implements none or multiple roles from `Query`, `Request`, `Command`, `Event`; `actual` lists them. | Implement exactly one role interface. |
 | `MBR014` | A Query, Request, or Command has zero or multiple compiled handlers; `symbol` is the message class and `actual` is the count. | Make exactly one valid handler discoverable. Fix earlier handler diagnostics before adding another handler. |
 | `MBR015` | Two bindings for one message have the same ID; `actual` lists duplicates. | Give Event subscriptions unique IDs; non-Event messages must retain one handler. |
-| `MBR016` | Two durable message classes use the same `MessageName`; `symbol` is the wire name and `actual` names both classes. | Assign a unique stable wire name to each durable message. |
+| `MBR016` | Two durable classes use the same `MessageName`; `symbol` is the wire name and `actual` names both classes plus source paths when discovery knows them. This is a developer contract error: two persisted message types claim one decoder identity. | Keep the existing owner when retained payloads may use the name. Give the other class a unique `#[MessageName]`; if ownership must move, migrate or drain retained messages first. Rebuild the registry afterward. |
 | `MBR017` | Constructing `#[Handler]` threw, normally because `subscriptionId` or `bindingId` violates its grammar; `cause_class` preserves the exception type. | Make both IDs match `[a-z0-9][a-z0-9._:-]{2,127}`. |
 | `MBR018` | A handler parameter is optional or variadic; `actual` identifies the parameter and violation. | Make every parameter required and non-variadic. |
 | `MBR019` | The first parameter implements `Message` but is not instantiable, such as an interface or abstract class; `actual` is that type. | Handle a concrete message class. |
@@ -94,7 +110,7 @@ the original throwable.
 
 ## Runtime failure descriptors (`MBD`)
 
-`FailureDiagnostic` is a safe descriptor retained in status and emitted with runtime events. `summary` starts with the code; `stage`, `failure_class`, optional `related_failure_class`, and `fingerprint` remain separate. Arbitrary exception messages, traces, payloads, and secrets are excluded. The original throwable remains in the synchronous exception chain and is passed to `RuntimeFailureSink` where available.
+`FailureDiagnostic` is a safe descriptor retained in status and emitted with runtime events. `summary` starts with the code; `stage`, `failure_class`, optional `related_failure_class`, `fingerprint`, and typed `advice: DiagnosticAdvice` remain separate. `normalized()` adds `owner`, `cause`, `remediation`, `verification`, and `retry_guidance`. Arbitrary exception messages, traces, payloads, and secrets are excluded. The original throwable remains in the synchronous exception chain and is passed to `RuntimeFailureSink` where available.
 
 | Code / stage | What failed | What to inspect |
 | --- | --- | --- |
@@ -111,11 +127,11 @@ the original throwable.
 | `MBD110` / `lease_recovery` | Recovery found that the worker no longer owns the attempt. | Delivery/attempt IDs, lease timing, worker identity, backend state. |
 | `MBD111` / `delivery_acceptance` | The durable backend did not accept a Command or Event delivery. | Message/target IDs, backend `failure_class`, `CommandNotAccepted` fields. |
 
-Schema-1 descriptors written before the expanded summaries remain readable: decoding verifies the stable code and fingerprint and replaces the old display summary with the current canonical one.
+Persisted schema-1 descriptors keep the original `schema`, `code`, `stage`, `summary`, `failure_class`, `related_failure_class`, and `fingerprint` fields: advice is deliberately derived from the code instead of being written to retained JSON. Older values remain readable; decoding verifies the stable code and fingerprint and replaces the old display summary with the current canonical one. A normalized `RuntimeEvent` with a known `failure_code` additionally receives `failure_owner`, `failure_cause`, `failure_remediation`, `failure_verification`, and `failure_retry_guidance`.
 
 ## CLI failures (`MBCLI`)
 
-Every error object contains `code`, `type`, `stage`, `message`, `exception_type`, and optional `subject`. The message repeats code, stage, subject type/ID when known, and exception class. It never copies the arbitrary exception message.
+Every stable CLI error object contains `code`, `type`, `stage`, `message`, `exception_type`, and optional `subject`. Without changing that frozen JSON schema, its safe `message` now contains `Owner`, `Cause`, `Fix`, `Verify`, and `Retry`, but never copies the arbitrary exception message. Human-readable output prints the same values as separate lines once instead of rendering one failure repeatedly.
 
 | Code / type | Meaning | Next check |
 | --- | --- | --- |

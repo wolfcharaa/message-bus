@@ -160,7 +160,9 @@ final class DeliveryRoutesTest extends TestCase
             self::assertStringContainsString($symbol, $diagnostic->message);
             self::assertStringContainsString($expected, $diagnostic->message);
             self::assertStringContainsString($actual, $diagnostic->message);
-            self::assertStringContainsString($diagnostic->message, $failure->getMessage());
+            self::assertStringContainsString('[' . $code . ']', $failure->getMessage());
+            self::assertStringContainsString((string) $diagnostic->summary, $failure->getMessage());
+            self::assertStringContainsString((string) $diagnostic->remediation, $failure->getMessage());
             if ($causeClass === null) {
                 self::assertNull($failure->getPrevious());
             } else {

@@ -101,6 +101,8 @@ final class ComposerDirectoryClassSourceTest extends TestCase
             $loader = require $argv[1] . '/vendor/autoload.php';
             class_exists(\Wolfcharaa\MessageBus\Registry\ComposerDirectoryClassSource::class);
             class_exists(\Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFactory::class);
+            class_exists(\Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice::class);
+            class_exists(\Wolfcharaa\MessageBus\Internal\Diagnostics\DiagnosticAdviceCatalog::class);
             spl_autoload_unregister([$loader, 'loadClass']);
             $source = new \Wolfcharaa\MessageBus\Registry\ComposerDirectoryClassSource([$argv[1] . '/src'], ['Wolfcharaa\\MessageBus\\']);
             echo json_encode($source->discover()->diagnostics[0]->normalized(), JSON_THROW_ON_ERROR);
@@ -120,6 +122,11 @@ final class ComposerDirectoryClassSourceTest extends TestCase
         self::assertSame('MBR021', $diagnostic['code'] ?? null);
         self::assertSame('composer/class-map-generator', $diagnostic['symbol'] ?? null);
         self::assertSame('dependency', $diagnostic['subject_kind'] ?? null);
+        self::assertSame('build_release', $diagnostic['owner'] ?? null);
+        self::assertIsString($diagnostic['cause'] ?? null);
+        self::assertIsString($diagnostic['remediation'] ?? null);
+        self::assertIsString($diagnostic['verification'] ?? null);
+        self::assertIsString($diagnostic['retry_guidance'] ?? null);
         $message = $diagnostic['message'] ?? null;
         self::assertIsString($message);
         self::assertStringContainsString(

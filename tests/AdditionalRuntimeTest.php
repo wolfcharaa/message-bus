@@ -43,6 +43,8 @@ use Wolfcharaa\MessageBus\Delivery\FailureCategory;
 use Wolfcharaa\MessageBus\Delivery\FailureClassification;
 use Wolfcharaa\MessageBus\Delivery\FailureClassifier;
 use Wolfcharaa\MessageBus\Delivery\FailureClassifiers;
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice;
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticOwner;
 use Wolfcharaa\MessageBus\Exception\CleanupFailed;
 use Wolfcharaa\MessageBus\Exception\CommandNotAccepted;
 use Wolfcharaa\MessageBus\Exception\IncompatibleDeliveryFailure;
@@ -66,6 +68,7 @@ use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Identity\MessageId;
 use Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator;
+use Wolfcharaa\MessageBus\Internal\Diagnostics\DiagnosticAdviceCatalog;
 use Wolfcharaa\MessageBus\Internal\Runtime\BestEffortRuntimeFailureSink;
 use Wolfcharaa\MessageBus\Internal\Runtime\BestEffortRuntimeObserver;
 use Wolfcharaa\MessageBus\Internal\Runtime\DeliveryCancellationSignal;
@@ -107,6 +110,57 @@ use Wolfcharaa\MessageBus\Worker\WorkerStatusFilter;
 
 final class AdditionalRuntimeTest extends TestCase
 {
+    public function testDiagnosticAdviceNormalizesActionableMeaningAndRejectsEmptyFields(): void
+    {
+        $advice = new DiagnosticAdvice(
+            DiagnosticOwner::ApplicationDeveloper,
+            'The handler declaration violates its contract.',
+            'Correct the declared handler signature.',
+            'Rebuild and validate the registry.',
+            'Do not start the runtime until validation passes.',
+        );
+        self::assertSame([
+            'owner' => 'application_developer',
+            'cause' => 'The handler declaration violates its contract.',
+            'remediation' => 'Correct the declared handler signature.',
+            'verification' => 'Rebuild and validate the registry.',
+            'retry_guidance' => 'Do not start the runtime until validation passes.',
+        ], $advice->normalized());
+
+        foreach (['cause', 'remediation', 'verification', 'retryGuidance'] as $emptyField) {
+            $values = [
+                'cause' => 'cause',
+                'remediation' => 'remediation',
+                'verification' => 'verification',
+                'retryGuidance' => 'retry',
+            ];
+            $values[$emptyField] = '';
+
+            try {
+                new DiagnosticAdvice(
+                    DiagnosticOwner::ApplicationDeveloper,
+                    $values['cause'],
+                    $values['remediation'],
+                    $values['verification'],
+                    $values['retryGuidance'],
+                );
+                self::fail('Empty diagnostic advice field was accepted: ' . $emptyField . '.');
+            } catch (\InvalidArgumentException $failure) {
+                self::assertSame(
+                    'Diagnostic advice field ' . $emptyField . ' must not be empty.',
+                    $failure->getMessage(),
+                );
+            }
+        }
+    }
+
+    public function testDiagnosticAdviceCatalogRejectsUnknownFamiliesAndCodes(): void
+    {
+        foreach (['UNKNOWN001', 'MBR999', 'MBC999'] as $code) {
+            self::assertNull(DiagnosticAdviceCatalog::tryFor($code));
+        }
+    }
+
     public function testValueObjectsAndReceiptInvariantsFailClosed(): void
     {
         $failures = [
@@ -433,6 +487,17 @@ final class AdditionalRuntimeTest extends TestCase
         self::assertEquals($diagnostic, FailureDiagnostic::tryFromEncoded($diagnostic->encode()));
         $legacy = json_decode($diagnostic->encode(), true, 32, JSON_THROW_ON_ERROR);
         self::assertIsArray($legacy);
+        self::assertSame([
+            'schema',
+            'code',
+            'stage',
+            'summary',
+            'failure_class',
+            'related_failure_class',
+            'fingerprint',
+        ], array_keys($legacy));
+        self::assertArrayNotHasKey('owner', $legacy);
+        self::assertArrayNotHasKey('remediation', $legacy);
         $legacy['summary'] = 'Handler service resolution failed.';
         self::assertEquals(
             $diagnostic,
@@ -825,7 +890,8 @@ final class AdditionalRuntimeTest extends TestCase
             self::assertSame($invalid->diagnostics, $failure->diagnostics);
             self::assertStringContainsString('[MBR014]', $failure->getMessage());
             self::assertStringContainsString(AdditionalOrphanQuery::class, $failure->getMessage());
-            self::assertStringContainsString('Actual: 0 compiled handler(s).', $failure->getMessage());
+            self::assertSame('0 compiled handler(s)', $failure->diagnostics[0]->actual);
+            self::assertStringContainsString((string) $failure->diagnostics[0]->remediation, $failure->getMessage());
         }
     }
 

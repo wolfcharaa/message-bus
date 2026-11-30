@@ -1,16 +1,18 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 11
+contract_revision: 13
 ---
 
 # Справочник диагностик
 
 <a href="../../en/reference/diagnostics.md">English version</a>
 
-Это полный справочник собственных кодов библиотеки `MBR`, `MBC`, `MBD` и `MBCLI`. Код стабильно обозначает конкретное нарушенное правило. Английское поле `message` самодостаточно: в нём повторяются код, точный класс/метод/target, ожидаемое и фактическое состояние. Автоматизация всё равно должна сравнивать структурированные поля, а не разбирать текст.
+Это полный справочник собственных кодов библиотеки `MBR`, `MBC`, `MBD` и `MBCLI`. Код стабильно обозначает конкретное нарушенное правило. Диагностика сама сообщает владельца, причину, исправление, проверку и условие повтора; JSON registry-диагностики также сохраняет самодостаточное английское поле `message`. Стабильная форма CLI error JSON остаётся прежней. Автоматизация должна сравнивать структурированные поля, а не разбирать текст.
 
 Если нужно не только значение кода, но и последовательность безопасных действий,
 начните с [руководства по разбору диагностик](../guides/troubleshooting-diagnostics.md).
+Неправильный и исправленный фрагмент для каждого кода находится в
+[каталоге примеров](../guides/diagnostic-examples.md).
 
 ## Как читать диагностику
 
@@ -19,19 +21,33 @@ contract_revision: 11
 - `code` и `rule` — стабильный идентификатор правила;
 - `severity` — `error` или `warning`;
 - `message` — полное понятное человеку объяснение;
+- `summary` — краткое описание того, что обнаружила библиотека;
+- `owner` — первая ответственная граница из `DiagnosticOwner`, а не назначение юридической вины;
+- `cause` — безопасное объяснение без payload, secrets и произвольного exception message;
+- `remediation` — конкретное действие разработчика или оператора;
+- `verification` — минимальная проверка после исправления;
+- `retry_guidance` — правило безопасного повтора либо запрет слепого retry;
 - `symbol` — класс, `Class::method`, имя сообщения, класс контекста или target с ошибкой;
 - `subject_kind` — `symbol` для правил компилятора или `target` для runtime-конфигурации;
 - `expected` и `actual` — нарушенный контракт и обнаруженная декларация/настройка;
 - `cause_class` — класс исходного scanner/autoload/attribute исключения;
 - `source_path` — точный файл declaration/configuration, если ошибка привязана к файлу.
 
-Например, приватный статический handler даёт сообщение такого вида:
+Например, приватный статический handler в текстовом CLI-выводе выглядит так:
 
 ```text
-[MBR002] A method marked as a handler has an invalid attribute count, visibility, or static modifier. Subject: App\QueryHandler::handle. Expected: exactly 1 #[Handler] attribute on a public non-static method. Actual: 1 #[Handler] attribute(s), private, static.
+1. ERROR [MBR002] A method marked as a handler has an invalid attribute count, visibility, or static modifier.
+   subject: symbol "App\QueryHandler::handle"
+   expected: exactly 1 #[Handler] attribute on a public non-static method
+   actual: 1 #[Handler] attribute(s), private, static
+   owner: application_developer
+   cause: A handler method has the wrong attribute count, visibility, or static modifier.
+   fix: Leave exactly one #[Handler] on one public non-static method.
+   verify: Rebuild the registry artifact and run registry:check; this code must no longer be emitted.
+   retry: Do not start producers or workers until registry verification passes.
 ```
 
-`RegistryCompilationResult::requireRegistry()` включает сообщения всех ошибок в `InvalidMessageBusConfiguration::getMessage()`, исходный типизированный список доступен через `InvalidMessageBusConfiguration::$diagnostics`, а первый throwable — через `getPrevious()`. Поэтому ошибка DI/autoload/scanner не поглощается library exception.
+`RegistryCompilationResult::requireRegistry()` оставляет текст исключения коротким: показывает первый код, объект, причину и действие, а за полным списком направляет в `registry:check`. Полный типизированный список остаётся в `InvalidMessageBusConfiguration::$diagnostics`, первый throwable — в `getPrevious()`. Поэтому library exception не поглощает DI/autoload/scanner ошибку и не повторяет все структурированные поля внутри каждого stack trace.
 
 ## Компилятор реестра (`MBR`)
 
@@ -41,7 +57,7 @@ contract_revision: 11
 | `MBR002` | Метод помечен `#[Handler]`, но атрибут не один, метод не public или является static; `symbol` равен `Class::method`, `actual` перечисляет количество, visibility и modifier. | Оставьте ровно один `#[Handler]` на одном public non-static методе. |
 | `MBR003` | Handler имеет ноль или больше двух параметров; в `actual` указано точное количество. | Объявите один параметр сообщения и, только если нужен, один параметр контекста. |
 | `MBR004` | Тип первого параметра отсутствует, является built-in/union/intersection, не загружается или не реализует `Message`; в `actual` указан объявленный reflection type. | Используйте один именованный, загружаемый Composer класс ровно одной роли сообщения. |
-| `MBR005` | Второй параметр не является одним именованным загружаемым наследником `MessageContext`; в `actual` указан тип. | Типизируйте его нужным подклассом `MessageContext`. |
+| `MBR005` | Второй параметр не является одним именованным загружаемым subtype `MessageContext`; в `actual` указан тип. | Типизируйте его exact application interface/class контекста. |
 | `MBR006` | Для корректного класса контекста нет exact factory в `MessageContextFactoryResolver`; `symbol` содержит класс. | Зарегистрируйте factory именно для этого класса; родитель или соседний тип не подходит. |
 | `MBR007` | Handler для Command или Event не объявляет `void` явно; `actual` содержит тип или `not declared`. | Добавьте явный `: void`. |
 | `MBR008` | У handler для Query или Request отсутствует return type. | Объявите тип результата, обещанный контрактом сообщения. |
@@ -52,7 +68,7 @@ contract_revision: 11
 | `MBR013` | Сообщение не реализует ни одной либо реализует несколько ролей из `Query`, `Request`, `Command`, `Event`; `actual` перечисляет их. | Реализуйте ровно один role interface. |
 | `MBR014` | У Query, Request или Command нет ровно одного compiled handler; `symbol` содержит класс, `actual` — количество. | Сделайте доступным ровно один корректный handler. Сначала исправьте более ранние diagnostics handler. |
 | `MBR015` | У двух bindings одного сообщения совпал ID; `actual` перечисляет дубли. | Задайте Event subscriptions уникальные ID; у остальных сообщений должен остаться один handler. |
-| `MBR016` | Два durable-класса используют один `MessageName`; `symbol` содержит wire name, `actual` — оба класса. | Назначьте каждому durable message уникальное стабильное wire name. |
+| `MBR016` | Два durable-класса используют один `MessageName`; `symbol` содержит wire name, `actual` — оба класса и доступные discovery пути. Это ошибка контракта разработчика: два persisted-типа претендуют на одну decoder identity. | Сохраните прежнего владельца, если в хранилище могут быть payload с этим именем. Второму классу назначьте уникальный `#[MessageName]`; при переносе владельца сначала мигрируйте или дренируйте retained messages. После этого пересоберите реестр. |
 | `MBR017` | Конструктор `#[Handler]` выбросил исключение, обычно из-за grammar `subscriptionId` или `bindingId`; `cause_class` сохраняет тип. | Оба ID должны соответствовать `[a-z0-9][a-z0-9._:-]{2,127}`. |
 | `MBR018` | Параметр handler является optional или variadic; `actual` называет параметр и нарушение. | Сделайте все параметры обязательными и не variadic. |
 | `MBR019` | Первый параметр реализует `Message`, но тип нельзя инстанцировать, например interface/abstract class; `actual` содержит тип. | Обрабатывайте конкретный класс сообщения. |
@@ -94,7 +110,7 @@ artifact. `DeliveryRoutes::fromRegistry()`, `RuntimeConfigurationRule` и
 
 ## Runtime failure descriptors (`MBD`)
 
-`FailureDiagnostic` — безопасный descriptor, который хранится в status и передаётся с runtime events. `summary` начинается со стабильного кода; отдельно доступны `stage`, `failure_class`, необязательный `related_failure_class` и `fingerprint`. Произвольные exception message, trace, payload и secrets исключены. Исходный throwable сохраняется в синхронной exception chain и передаётся в `RuntimeFailureSink`, когда эта граница доступна.
+`FailureDiagnostic` — безопасный descriptor, который хранится в status и передаётся с runtime events. `summary` начинается со стабильного кода; отдельно доступны `stage`, `failure_class`, необязательный `related_failure_class`, `fingerprint` и typed `advice: DiagnosticAdvice`. `normalized()` добавляет `owner`, `cause`, `remediation`, `verification` и `retry_guidance`. Произвольные exception message, trace, payload и secrets исключены. Исходный throwable сохраняется в синхронной exception chain и передаётся в `RuntimeFailureSink`, когда эта граница доступна.
 
 | Код / stage | Что сломалось | Что проверить |
 | --- | --- | --- |
@@ -111,11 +127,11 @@ artifact. `DeliveryRoutes::fromRegistry()`, `RuntimeConfigurationRule` и
 | `MBD110` / `lease_recovery` | Recovery обнаружил, что worker больше не владеет попыткой. | Delivery/attempt IDs, lease timing, worker identity, backend state. |
 | `MBD111` / `delivery_acceptance` | Durable backend не принял delivery для Command или Event. | Message/target IDs, backend `failure_class`, поля `CommandNotAccepted`. |
 
-Descriptors schema 1, записанные до расширения summary, остаются читаемыми: decoder проверяет стабильные code и fingerprint и заменяет старый display summary текущим каноническим текстом.
+Persisted descriptors schema 1 сохраняют прежние поля `schema`, `code`, `stage`, `summary`, `failure_class`, `related_failure_class` и `fingerprint`: advice намеренно вычисляется по code и не записывается в retained JSON. Старые значения остаются читаемыми; decoder проверяет стабильные code и fingerprint и заменяет старый display summary текущим каноническим текстом. Нормализованный `RuntimeEvent` с известным `failure_code` дополнительно получает поля `failure_owner`, `failure_cause`, `failure_remediation`, `failure_verification` и `failure_retry_guidance`.
 
 ## Ошибки CLI (`MBCLI`)
 
-Каждый error object содержит `code`, `type`, `stage`, `message`, `exception_type` и необязательный `subject`. В message повторяются code, stage, subject type/ID и exception class. Произвольный exception message туда не копируется.
+Каждый стабильный CLI error object содержит `code`, `type`, `stage`, `message`, `exception_type` и необязательный `subject`. Не меняя frozen JSON schema, безопасный `message` теперь содержит `Owner`, `Cause`, `Fix`, `Verify` и `Retry`, но не копирует произвольный exception message. Текстовый вывод показывает те же значения отдельными строками один раз, без повторного рендера одной ошибки.
 
 | Код / type | Значение | Следующая проверка |
 | --- | --- | --- |

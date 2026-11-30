@@ -574,6 +574,12 @@ final class FailureDiagnosticsTest extends TestCase
         self::assertSame($failureClass, $diagnostic->failureClass);
         self::assertSame($relatedFailureClass, $diagnostic->relatedFailureClass);
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $diagnostic->fingerprint);
+        self::assertEquals($stage->advice(), $diagnostic->advice);
+        self::assertNotSame('', $diagnostic->advice->cause);
+        self::assertNotSame('', $diagnostic->advice->remediation);
+        self::assertNotSame('', $diagnostic->advice->verification);
+        self::assertNotSame('', $diagnostic->advice->retryGuidance);
+        self::assertSame($diagnostic->advice->owner->value, $diagnostic->normalized()['owner']);
         self::assertStringNotContainsString('sensitive', $diagnostic->encode());
     }
 
@@ -589,7 +595,13 @@ final class FailureDiagnosticsTest extends TestCase
         self::assertSame($failureClass, $event->failureClass);
         self::assertSame($relatedFailureClass, $event->relatedFailureClass);
         self::assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', (string) $event->errorFingerprint);
-        self::assertStringNotContainsString('sensitive', json_encode($event->normalized(), JSON_THROW_ON_ERROR));
+        $normalized = $event->normalized();
+        self::assertSame($stage->advice()->owner->value, $normalized['failure_owner']);
+        self::assertSame($stage->advice()->cause, $normalized['failure_cause']);
+        self::assertSame($stage->advice()->remediation, $normalized['failure_remediation']);
+        self::assertSame($stage->advice()->verification, $normalized['failure_verification']);
+        self::assertSame($stage->advice()->retryGuidance, $normalized['failure_retry_guidance']);
+        self::assertStringNotContainsString('sensitive', json_encode($normalized, JSON_THROW_ON_ERROR));
     }
 }
 

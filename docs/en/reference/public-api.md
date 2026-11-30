@@ -330,6 +330,28 @@ Replay acceptance links old and new immutable delivery histories.
 - Kind: `class`
 - `__construct(Wolfcharaa\MessageBus\Identity\DeliveryId $originalDeliveryId, Wolfcharaa\MessageBus\Identity\DeliveryId $newDeliveryId, Wolfcharaa\MessageBus\Delivery\DeliveryPolicy $policy)`
 
+### `Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice`
+
+Safe actionable meaning attached to a stable MessageBus diagnostic code.
+
+- Kind: `class`
+- `__construct(Wolfcharaa\MessageBus\Diagnostics\DiagnosticOwner $owner, string $cause, string $remediation, string $verification, string $retryGuidance)`
+- `normalized(): array`
+
+### `Wolfcharaa\MessageBus\Diagnostics\DiagnosticOwner`
+
+Primary owner expected to correct one library diagnostic.
+
+- Kind: `enum`
+- `static cases(): array`
+- `static from(string|int $value): static`
+- `static tryFrom(string|int $value): ?static`
+- `case ApplicationDeveloper = 'application_developer'`
+- `case HostIntegrator = 'host_integrator'`
+- `case BuildRelease = 'build_release'`
+- `case OperatorInfrastructure = 'operator_infrastructure'`
+- `case DataMigration = 'data_migration'`
+
 ### `Wolfcharaa\MessageBus\DurableRuntime`
 
 Cohesive durable capability required by Command and durable Event routes.
@@ -590,6 +612,7 @@ Safe machine-readable failure details shared by events and retained status.
 Stable logical stage at which a runtime failure became observable.
 
 - Kind: `enum`
+- `advice(): Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice`
 - `code(): string`
 - `static cases(): array`
 - `static from(string|int $value): static`

@@ -143,7 +143,7 @@ final class RegistryDiagnosticsTest extends TestCase
         $this->assertDetailedDiagnostic(
             $this->diagnostic($compile(), $code),
             $code,
-            'symbol',
+            $code === 'MBR016' ? 'message_name' : 'symbol',
             $symbol,
             $expected,
             $actual,
@@ -204,7 +204,7 @@ final class RegistryDiagnosticsTest extends TestCase
             'MBR005',
             self::compile([InvalidContextTypeDetailedHandler::class]),
             InvalidContextTypeDetailedHandler::class . '::__invoke',
-            'one named, autoloadable class extending MessageContext',
+            'one named, autoloadable MessageContext subtype',
             'declared second-parameter type is stdClass',
         ];
         yield 'MBR006 missing exact context factory' => [
@@ -594,6 +594,14 @@ final class RegistryDiagnosticsTest extends TestCase
         self::assertSame($expected, $diagnostic->expected);
         self::assertSame($actual, $diagnostic->actual);
         self::assertSame($causeClass, $diagnostic->causeClass);
+        self::assertNotNull($diagnostic->summary);
+        self::assertNotSame('', $diagnostic->summary);
+        self::assertNotNull($diagnostic->remediation);
+        self::assertNotSame('', $diagnostic->remediation);
+        self::assertNotNull($diagnostic->advice);
+        self::assertNotSame('', $diagnostic->advice->cause);
+        self::assertNotSame('', $diagnostic->advice->verification);
+        self::assertNotSame('', $diagnostic->advice->retryGuidance);
         self::assertStringContainsString('[' . $code . ']', $diagnostic->message);
         self::assertStringContainsString($symbol, $diagnostic->message);
         self::assertStringContainsString($expected, $diagnostic->message);
@@ -602,6 +610,17 @@ final class RegistryDiagnosticsTest extends TestCase
             self::assertStringContainsString($causeClass, $diagnostic->message);
         }
         self::assertSame($diagnostic->message, $diagnostic->normalized()['message']);
+        self::assertSame($diagnostic->summary, $diagnostic->normalized()['summary']);
+        self::assertSame($diagnostic->remediation, $diagnostic->normalized()['remediation']);
+        self::assertSame($diagnostic->advice->owner->value, $diagnostic->normalized()['owner']);
+        self::assertSame($diagnostic->advice->cause, $diagnostic->normalized()['cause']);
+        self::assertSame($diagnostic->advice->verification, $diagnostic->normalized()['verification']);
+        self::assertSame($diagnostic->advice->retryGuidance, $diagnostic->normalized()['retry_guidance']);
+        if ($code === 'MBR006') {
+            self::assertStringContainsString('application composition root', $diagnostic->remediation);
+            self::assertStringContainsString('RegistryCompiler', $diagnostic->remediation);
+            self::assertStringContainsString('same resolver', $diagnostic->remediation);
+        }
     }
 
     private function diagnostic(RegistryCompilationResult $result, string $code): RegistryDiagnostic

@@ -9,6 +9,7 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryPolicyId;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFactory;
+use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFormatter;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
 use Wolfcharaa\MessageBus\Registry\HandlerBinding;
 use Wolfcharaa\MessageBus\Registry\MessageRole;
@@ -111,11 +112,7 @@ final readonly class DeliveryRoutes
 
         if ($diagnostics !== []) {
             throw new InvalidMessageBusConfiguration(
-                'MessageBus delivery route discovery failed with ' . \count($diagnostics) . ' error(s): '
-                    . implode(' | ', array_map(
-                        static fn(RegistryDiagnostic $diagnostic): string => $diagnostic->message,
-                        $diagnostics,
-                    )),
+                RegistryDiagnosticFormatter::exceptionMessage('MessageBus delivery route discovery', $diagnostics),
                 $diagnostics,
             );
         }

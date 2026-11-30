@@ -1314,6 +1314,59 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticAdvice",
+            "kind": "class",
+            "role": "application",
+            "summary": "Safe actionable meaning attached to a stable MessageBus diagnostic code.",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "methods": [
+                "__construct(Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticOwner $owner, string $cause, string $remediation, string $verification, string $retryGuidance)",
+                "normalized(): array"
+            ],
+            "properties": [
+                "readonly Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticOwner $owner",
+                "readonly string $cause",
+                "readonly string $remediation",
+                "readonly string $retryGuidance",
+                "readonly string $verification"
+            ],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
+            "name": "Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticOwner",
+            "kind": "enum",
+            "role": "application",
+            "summary": "Primary owner expected to correct one library diagnostic.",
+            "final": true,
+            "readonly": false,
+            "parent": null,
+            "interfaces": [
+                "UnitEnum",
+                "BackedEnum"
+            ],
+            "methods": [
+                "static cases(): array",
+                "static from(string|int $value): static",
+                "static tryFrom(string|int $value): ?static"
+            ],
+            "properties": [
+                "readonly string $name",
+                "readonly string $value"
+            ],
+            "constants": [],
+            "enum_cases": [
+                "ApplicationDeveloper = 'application_developer'",
+                "HostIntegrator = 'host_integrator'",
+                "BuildRelease = 'build_release'",
+                "OperatorInfrastructure = 'operator_infrastructure'",
+                "DataMigration = 'data_migration'"
+            ]
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\DurableRuntime",
             "kind": "class",
             "role": "application",
@@ -2154,6 +2207,7 @@
             ],
             "properties": [
                 "readonly ?string $relatedFailureClass",
+                "readonly Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticAdvice $advice",
                 "readonly Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage",
                 "readonly string $code",
                 "readonly string $failureClass",
@@ -2176,6 +2230,7 @@
                 "BackedEnum"
             ],
             "methods": [
+                "advice(): Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticAdvice",
                 "code(): string",
                 "static cases(): array",
                 "static from(string|int $value): static",
@@ -2927,12 +2982,15 @@
                 "normalized(): array"
             ],
             "properties": [
+                "readonly ?Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticAdvice $advice",
                 "readonly ?string $actual",
                 "readonly ?string $causeClass",
                 "readonly ?string $expected",
+                "readonly ?string $remediation",
                 "readonly ?string $rule",
                 "readonly ?string $sourcePath",
                 "readonly ?string $subjectKind",
+                "readonly ?string $summary",
                 "readonly ?string $symbol",
                 "readonly Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity $severity",
                 "readonly string $code",

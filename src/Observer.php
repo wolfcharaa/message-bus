@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Wolfcharaa\MessageBus\Observability;
 
 use Psr\Log\LoggerInterface;
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice;
 use Wolfcharaa\MessageBus\Identity\AttemptId;
 use Wolfcharaa\MessageBus\Identity\CorrelationId;
 use Wolfcharaa\MessageBus\Identity\DeliveryId;
 use Wolfcharaa\MessageBus\Identity\MessageId;
+use Wolfcharaa\MessageBus\Internal\Diagnostics\DiagnosticAdviceCatalog;
 
 /**
  * Recommended adapter-independent event severity.
@@ -77,6 +79,11 @@ enum FailureStage: string
             self::DeliveryAcceptance => '[MBD111] The durable backend did not accept the Command or Event delivery.',
         };
     }
+
+    public function advice(): DiagnosticAdvice
+    {
+        return DiagnosticAdviceCatalog::for($this->code());
+    }
 }
 
 /**
@@ -85,9 +92,11 @@ enum FailureStage: string
  * The canonical summary starts with the stable MBD code. The arbitrary
  * exception message and trace are deliberately excluded. Previously encoded
  * schema-1 values remain readable when their code and fingerprint are valid;
- * their display summary is refreshed to the current canonical text.
- * Use the MBD code to locate the failed boundary, then correlate IDs and the
- * original throwable from the caller or RuntimeFailureSink.
+ * their display summary is refreshed to the current canonical text. Advice is
+ * derived from the stable code and is deliberately not added to persisted
+ * schema-1 JSON. Use the MBD code and typed advice to locate and correct the
+ * failed boundary, then correlate IDs and the original throwable from the
+ * caller or RuntimeFailureSink.
  *
  * @api application
  */
@@ -98,6 +107,8 @@ final readonly class FailureDiagnostic
     public string $summary;
 
     public string $fingerprint;
+
+    public DiagnosticAdvice $advice;
 
     public function __construct(
         public FailureStage $stage,
@@ -111,6 +122,7 @@ final readonly class FailureDiagnostic
         }
         $this->code = $this->stage->code();
         $this->summary = $this->stage->summary();
+        $this->advice = $this->stage->advice();
         $this->fingerprint = hash(
             'sha256',
             $this->code . "\0" . $this->stage->value . "\0" . $this->failureClass . "\0" . ($this->relatedFailureClass ?? ''),
@@ -129,8 +141,28 @@ final readonly class FailureDiagnostic
         );
     }
 
-    /** @return array{code: string, stage: string, summary: string, failure_class: string, related_failure_class: string|null, fingerprint: string} */
+    /**
+     * @return array{
+     *     code: string,
+     *     stage: string,
+     *     summary: string,
+     *     failure_class: string,
+     *     related_failure_class: string|null,
+     *     fingerprint: string,
+     *     owner: string,
+     *     cause: string,
+     *     remediation: string,
+     *     verification: string,
+     *     retry_guidance: string
+     * }
+     */
     public function normalized(): array
+    {
+        return $this->persistedFields() + $this->advice->normalized();
+    }
+
+    /** @return array{code: string, stage: string, summary: string, failure_class: string, related_failure_class: string|null, fingerprint: string} */
+    private function persistedFields(): array
     {
         return [
             'code' => $this->code,
@@ -145,7 +177,7 @@ final readonly class FailureDiagnostic
     public function encode(): string
     {
         return json_encode(
-            ['schema' => 1] + $this->normalized(),
+            ['schema' => 1] + $this->persistedFields(),
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
         );
     }
@@ -238,7 +270,9 @@ enum RuntimeEventType: string
 }
 
 /**
- *  Safe typed library fact; business payload and credentials are never included.
+ * Safe typed library fact; business payload and credentials are never included.
+ * Normalized failure events derive safe owner, cause, remediation, verification,
+ * and retry fields from their stable failure code.
  *
  * @api application
  */
@@ -348,6 +382,10 @@ final readonly class RuntimeEvent
     /** @return array<string, int|string|null> */
     public function normalized(): array
     {
+        $advice = $this->failureCode === null
+            ? null
+            : DiagnosticAdviceCatalog::tryFor($this->failureCode);
+
         return [
             'schema_version' => $this->schemaVersion,
             'event' => $this->type->value,
@@ -373,6 +411,11 @@ final readonly class RuntimeEvent
             'failure_stage' => $this->failureStage,
             'failure_summary' => $this->failureSummary,
             'related_failure_class' => $this->relatedFailureClass,
+            'failure_owner' => $advice?->owner->value,
+            'failure_cause' => $advice?->cause,
+            'failure_remediation' => $advice?->remediation,
+            'failure_verification' => $advice?->verification,
+            'failure_retry_guidance' => $advice?->retryGuidance,
         ];
     }
 }

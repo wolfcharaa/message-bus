@@ -15,8 +15,11 @@ use Wolfcharaa\MessageBus\Contract\Event;
 use Wolfcharaa\MessageBus\Contract\Message;
 use Wolfcharaa\MessageBus\Contract\Query;
 use Wolfcharaa\MessageBus\Contract\Request;
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice;
 use Wolfcharaa\MessageBus\Exception\InvalidMessageBusConfiguration;
+use Wolfcharaa\MessageBus\Internal\Diagnostics\DiagnosticAdviceCatalog;
 use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFactory;
+use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFormatter;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddleware;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoute;
 
@@ -199,14 +202,22 @@ enum DiagnosticSeverity: string
  *
  * `MBRnnn` and `MBCnnn` are reserved for library rules. Those diagnostics
  * require non-empty symbol, expected and actual fields, and repeat all three
- * values plus the code in `message`. When `sourcePath` is present, the message
- * repeats it as well. Custom validation rules should use their own stable code
- * prefix.
+ * values plus the code in `message`. They also expose typed `advice` with the
+ * correction owner, cause, remediation, verification, and retry guidance.
+ * When `sourcePath` is present, the message repeats it as well. Custom
+ * validation rules should use their own stable code prefix and therefore have
+ * no library-owned advice.
  *
  * @api tooling
  */
 final readonly class RegistryDiagnostic
 {
+    public ?string $summary;
+
+    public ?string $remediation;
+
+    public ?DiagnosticAdvice $advice;
+
     public function __construct(
         public string $code,
         public DiagnosticSeverity $severity,
@@ -250,7 +261,20 @@ final readonly class RegistryDiagnostic
                     'Built-in registry diagnostic message must include source_path when it is present.',
                 );
             }
+
+            $summaryEnd = strpos($this->message, '. Subject:');
+            $this->summary = $summaryEnd === false
+                ? $this->message
+                : substr($this->message, \strlen('[' . $this->code . '] '), $summaryEnd - \strlen('[' . $this->code . '] '));
+            $this->advice = DiagnosticAdviceCatalog::for($this->code);
+            $this->remediation = $this->advice->remediation;
+
+            return;
         }
+
+        $this->summary = $this->message;
+        $this->remediation = null;
+        $this->advice = null;
     }
 
     /** @return array<string, string|null> */
@@ -267,6 +291,12 @@ final readonly class RegistryDiagnostic
             'actual' => $this->actual,
             'cause_class' => $this->causeClass,
             'source_path' => $this->sourcePath,
+            'summary' => $this->summary,
+            'remediation' => $this->remediation,
+            'owner' => $this->advice?->owner->value,
+            'cause' => $this->advice?->cause,
+            'verification' => $this->advice?->verification,
+            'retry_guidance' => $this->advice?->retryGuidance,
         ];
     }
 }
@@ -306,11 +336,7 @@ final readonly class RegistryCompilationResult
             ));
 
             throw new InvalidMessageBusConfiguration(
-                'MessageBus registry compilation failed with ' . \count($errors) . ' error(s): '
-                    . implode(' | ', array_map(
-                        static fn(RegistryDiagnostic $diagnostic): string => $diagnostic->message,
-                        $errors,
-                    )),
+                RegistryDiagnosticFormatter::exceptionMessage('MessageBus registry compilation', $errors),
                 $this->diagnostics,
                 $this->primaryCause,
             );
@@ -430,17 +456,20 @@ final readonly class RegistryCompiler
 
                                 continue;
                             }
-                            if (isset($messageNames[$name]) && $messageNames[$name] !== $class) {
+                            $existingName = $messageNames[$name] ?? null;
+                            if ($existingName !== null && $existingName['class'] !== $class) {
                                 $diagnostics[] = $this->error(
                                     'MBR016',
                                     'Two durable message classes declare the same MessageName value.',
                                     $name,
                                     expected: 'one message class owns this MessageName value',
-                                    actual: $messageNames[$name] . ' and ' . $class,
+                                    actual: $this->symbolLocation($existingName['class'], $existingName['source_path'])
+                                        . ' and ' . $this->symbolLocation($class, $sourcePath),
                                     sourcePath: $sourcePath,
+                                    subjectKind: 'message_name',
                                 );
                             }
-                            $messageNames[$name] = $class;
+                            $messageNames[$name] = ['class' => $class, 'source_path' => $sourcePath];
                         }
                     }
                 }
@@ -513,6 +542,12 @@ final readonly class RegistryCompiler
             $diagnostics,
             $primaryCause,
         );
+    }
+
+    /** @param class-string $symbol */
+    private function symbolLocation(string $symbol, ?string $sourcePath): string
+    {
+        return $sourcePath === null ? $symbol : $symbol . ' (' . $sourcePath . ')';
     }
 
     /**
@@ -630,7 +665,7 @@ final readonly class RegistryCompiler
                     'MBR005',
                     'The second handler parameter is not a loadable MessageContext class.',
                     $symbol,
-                    expected: 'one named, autoloadable class extending MessageContext',
+                    expected: 'one named, autoloadable MessageContext subtype',
                     actual: 'declared second-parameter type is ' . $this->typeName($parameters[1]->getType()),
                     sourcePath: $sourcePath,
                 );

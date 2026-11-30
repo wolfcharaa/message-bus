@@ -662,8 +662,17 @@ final class IntegrationCompositionTest extends TestCase
         } catch (InvalidMessageBusConfiguration $failure) {
             self::assertSame(['MBC004', 'MBC004'], array_column($failure->diagnostics, 'code'));
             self::assertStringContainsString('command.composition-json', $failure->getMessage());
-            self::assertStringContainsString('command.composition-native', $failure->getMessage());
-            self::assertStringContainsString('policy is not registered; available policies: none', $failure->getMessage());
+            self::assertSame(
+                ['command.composition-json', 'command.composition-native'],
+                array_column($failure->diagnostics, 'symbol'),
+            );
+            self::assertSame(
+                [
+                    'policy is not registered; available policies: none',
+                    'policy is not registered; available policies: none',
+                ],
+                array_column($failure->diagnostics, 'actual'),
+            );
         }
     }
 

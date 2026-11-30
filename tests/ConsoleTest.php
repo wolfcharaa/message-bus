@@ -19,12 +19,19 @@ use Wolfcharaa\MessageBus\Delivery\DeliveryMaintenance;
 use Wolfcharaa\MessageBus\Delivery\DeliveryOperations;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicies;
 use Wolfcharaa\MessageBus\Delivery\DeliveryPolicy;
+use Wolfcharaa\MessageBus\Delivery\DeliveryState;
+use Wolfcharaa\MessageBus\Delivery\DeliveryStatus;
 use Wolfcharaa\MessageBus\Delivery\DurableDeliveryBackend;
 use Wolfcharaa\MessageBus\Idempotency\AtomicIdempotencyBoundary;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolver;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyIdentityResolvers;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Idempotency\TargetIdempotencyResolver;
+use Wolfcharaa\MessageBus\Identity\AttemptId;
+use Wolfcharaa\MessageBus\Identity\DeliveryId;
+use Wolfcharaa\MessageBus\Identity\MessageId;
+use Wolfcharaa\MessageBus\Observability\FailureDiagnostic;
+use Wolfcharaa\MessageBus\Observability\FailureStage;
 use Wolfcharaa\MessageBus\Registry\ExplicitClassSource;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifact;
 use Wolfcharaa\MessageBus\Registry\RegistryArtifactStore;
@@ -99,6 +106,34 @@ final class ConsoleTest extends TestCase
         self::assertIsString($message);
         self::assertStringContainsString('[MBR014]', $message);
         self::assertStringContainsString(ConsoleOrphanQuery::class, $message);
+        self::assertIsString($firstDiagnostic['summary'] ?? null);
+        self::assertIsString($firstDiagnostic['remediation'] ?? null);
+        self::assertSame('application_developer', $firstDiagnostic['owner'] ?? null);
+        self::assertIsString($firstDiagnostic['cause'] ?? null);
+        self::assertIsString($firstDiagnostic['verification'] ?? null);
+        self::assertIsString($firstDiagnostic['retry_guidance'] ?? null);
+    }
+
+    public function testRegistryCheckTextExplainsDuplicateNameOnceAndShowsTheFix(): void
+    {
+        $application = Console::registry(
+            new RegistryCompiler(),
+            new ExplicitClassSource([
+                FirstDuplicateNameDetailedEvent::class,
+                SecondDuplicateNameDetailedEvent::class,
+            ]),
+            sys_get_temp_dir() . '/message-bus-unused-registry.json',
+        );
+        $tester = new CommandTester($application->find('registry:check'));
+
+        self::assertSame(2, $tester->execute([]));
+        $display = $tester->getDisplay();
+
+        self::assertSame(1, substr_count($display, '[MBR016]'));
+        self::assertStringContainsString('subject: message_name "duplicate.message.name"', $display);
+        self::assertStringContainsString(FirstDuplicateNameDetailedEvent::class, $display);
+        self::assertStringContainsString(SecondDuplicateNameDetailedEvent::class, $display);
+        self::assertStringContainsString('fix: Keep the existing durable owner', $display);
     }
 
     public function testRegistryCheckConvertsUnexpectedSourceFailureToSafeError(): void
@@ -126,12 +161,26 @@ final class ConsoleTest extends TestCase
         self::assertSame('MBCLI004', $error['code'] ?? null);
         self::assertSame('registry.check', $error['stage'] ?? null);
         self::assertSame(\RuntimeException::class, $error['exception_type'] ?? null);
-        self::assertSame(
+        $message = $error['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringStartsWith(
             '[MBCLI004] Command failed unexpectedly. Stage: registry.check. '
                 . 'Subject: registry "application". Exception type: RuntimeException.',
-            $error['message'] ?? null,
+            $message,
         );
+        $this->assertActionableCliMessage($error, 'host_integrator');
         self::assertStringNotContainsString('secret source location', $tester->getDisplay());
+
+        $textTester = new CommandTester($application->find('registry:check'));
+        self::assertSame(2, $textTester->execute([]));
+        self::assertSame(1, substr_count($textTester->getDisplay(), 'MBCLI004'));
+        self::assertStringContainsString('error: [MBCLI004] Command failed unexpectedly.', $textTester->getDisplay());
+        self::assertStringContainsString(
+            'fix: Use stage, subject, and exception_type to inspect protected application logs;',
+            $textTester->getDisplay(),
+        );
+        self::assertStringContainsString('verify:', $textTester->getDisplay());
+        self::assertStringContainsString('retry:', $textTester->getDisplay());
     }
 
     public function testDeliveryConsoleExposesBoundedDryRunOperations(): void
@@ -156,6 +205,39 @@ final class ConsoleTest extends TestCase
         self::assertIsArray($payload);
         self::assertFalse($payload['executed'] ?? true);
         self::assertSame(0, $payload['changed'] ?? null);
+    }
+
+    public function testDeliveryStatusTextExplainsRetainedFailureOnceAndShowsRecovery(): void
+    {
+        $backend = self::createStub(DurableDeliveryBackend::class);
+        $backend->method('status')->willReturn(new DeliveryStatus(
+            new DeliveryId('delivery:console-diagnostic'),
+            new MessageId('message:console-diagnostic'),
+            'reports.rebuild',
+            DeliveryState::Failed,
+            1,
+            new \DateTimeImmutable('2026-11-30T12:00:00+00:00'),
+            'terminal',
+            new AttemptId('attempt:console-diagnostic'),
+            new FailureDiagnostic(FailureStage::HandlerResolution, \RuntimeException::class),
+        ));
+        $application = Console::delivery(
+            new DeliveryOperations($backend),
+            new DeliveryMaintenance($backend),
+            new DeliveryPolicies([]),
+        );
+        $tester = new CommandTester($application->find('delivery:status'));
+
+        self::assertSame(0, $tester->execute([
+            '--delivery-id' => 'delivery:console-diagnostic',
+        ]));
+        $display = $tester->getDisplay();
+        self::assertSame(1, substr_count($display, '[MBD104]'));
+        self::assertStringContainsString('owner: host_integrator', $display);
+        self::assertStringContainsString('cause: The DI container could not resolve', $display);
+        self::assertStringContainsString('fix: Register the requested service', $display);
+        self::assertStringContainsString('verify: Resolve the reported target', $display);
+        self::assertStringContainsString('retry: Do not retry until dependency resolution succeeds', $display);
     }
 
     public function testDeliveryConsoleReturnsStableSafeFailureObject(): void
@@ -190,11 +272,14 @@ final class ConsoleTest extends TestCase
         self::assertSame('delivery.status', $error['stage'] ?? null);
         self::assertSame('delivery:console-failure', $subject['id'] ?? null);
         self::assertSame(\PDOException::class, $error['exception_type'] ?? null);
-        self::assertSame(
+        $message = $error['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringStartsWith(
             '[MBCLI003] Command backend operation failed. Stage: delivery.status. '
                 . 'Subject: delivery "delivery:console-failure". Exception type: PDOException.',
-            $error['message'] ?? null,
+            $message,
         );
+        $this->assertActionableCliMessage($error, 'operator_infrastructure');
         self::assertStringNotContainsString('secret DSN', $tester->getDisplay());
     }
 
@@ -221,11 +306,14 @@ final class ConsoleTest extends TestCase
         self::assertSame('delivery.status', $error['stage'] ?? null);
         self::assertSame(\InvalidArgumentException::class, $error['exception_type'] ?? null);
         self::assertSame(['type' => 'delivery', 'id' => 'bad'], $error['subject'] ?? null);
-        self::assertSame(
+        $message = $error['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringStartsWith(
             '[MBCLI001] Command input validation failed. Stage: delivery.status. '
                 . 'Subject: delivery "bad". Exception type: InvalidArgumentException.',
-            $error['message'] ?? null,
+            $message,
         );
+        $this->assertActionableCliMessage($error, 'operator_infrastructure');
     }
 
     public function testDeliveryConsoleIdentifiesRetainedStateConflictWithoutLeakingItsCause(): void
@@ -255,11 +343,14 @@ final class ConsoleTest extends TestCase
             ['type' => 'delivery', 'id' => 'delivery:state-conflict'],
             $error['subject'] ?? null,
         );
-        self::assertSame(
+        $message = $error['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringStartsWith(
             '[MBCLI002] Command cannot be applied to the current retained state. Stage: delivery.status. '
                 . 'Subject: delivery "delivery:state-conflict". Exception type: LogicException.',
-            $error['message'] ?? null,
+            $message,
         );
+        $this->assertActionableCliMessage($error, 'operator_infrastructure');
         self::assertStringNotContainsString('secret retained state detail', $tester->getDisplay());
     }
 
@@ -652,6 +743,18 @@ final class ConsoleTest extends TestCase
         self::assertIsArray($value);
 
         return $value;
+    }
+
+    /** @param array<array-key, mixed> $error */
+    private function assertActionableCliMessage(array $error, string $owner): void
+    {
+        $message = $error['message'] ?? null;
+        self::assertIsString($message);
+        self::assertStringContainsString('Owner: ' . $owner . '.', $message);
+        self::assertStringContainsString('Cause: ', $message);
+        self::assertStringContainsString('Fix: ', $message);
+        self::assertStringContainsString('Verify: ', $message);
+        self::assertStringContainsString('Retry: ', $message);
     }
 }
 

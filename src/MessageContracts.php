@@ -448,10 +448,10 @@ final class DeliverySettlementFailed extends \RuntimeException
 /**
  * Stable configuration/registry diagnostic promoted to an exception.
  *
- * `RegistryCompilationResult::requireRegistry()` places every complete error
- * message in the exception text and preserves the structured diagnostic list
- * in `$diagnostics` for tooling. Consumers should branch on stable codes and
- * fields rather than parse the human-readable message.
+ * The exception text contains one concise, actionable first error, including
+ * owner, cause, correction, verification, and retry guidance. The complete
+ * structured list remains available in `$diagnostics` for tooling. Consumers
+ * should branch on stable codes and fields rather than parse the text.
  *
  * @api application
  */

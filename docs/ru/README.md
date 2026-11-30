@@ -36,6 +36,7 @@ contract_revision: 1
 - [Custom delivery backend](guides/custom-delivery-backend.md)
 - [Тестирование durable messages](guides/testing-durable-messages.md)
 - [Диагностика и устранение ошибок](guides/troubleshooting-diagnostics.md)
+- [Примеры исправления всех диагностик](guides/diagnostic-examples.md)
 
 ## Эксплуатация
 

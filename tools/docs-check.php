@@ -96,6 +96,49 @@ if ($inventories['ru'] !== $inventories['en']) {
     throw new RuntimeException('RU/EN document inventories, IDs, or revisions differ.');
 }
 
+$diagnosticCatalog = json_decode(
+    (string) file_get_contents($root . '/resources/compatibility/diagnostics.json'),
+    true,
+    32,
+    JSON_THROW_ON_ERROR,
+);
+$cliCatalog = json_decode(
+    (string) file_get_contents($root . '/resources/compatibility/cli.json'),
+    true,
+    32,
+    JSON_THROW_ON_ERROR,
+);
+$diagnosticCodes = array_merge(
+    $diagnosticCatalog['codes'] ?? [],
+    $diagnosticCatalog['runtime_codes'] ?? [],
+    $cliCatalog['error']['codes'] ?? [],
+);
+foreach (['ru' => ['Где исправлять:', 'Проверка:'], 'en' => ['Change location:', 'Verify:']] as $locale => $markers) {
+    $examplePath = $root . '/docs/' . $locale . '/guides/diagnostic-examples.md';
+    $examples = file_get_contents($examplePath);
+    if (!is_string($examples)) {
+        throw new RuntimeException('Cannot read ' . $examplePath);
+    }
+    foreach ($diagnosticCodes as $code) {
+        if (!is_string($code)) {
+            throw new RuntimeException('Diagnostic compatibility catalog contains a non-string code.');
+        }
+        $pattern = '/^### `' . preg_quote($code, '/') . '`.*?$(.*?)(?=^### `MB|\z)/ms';
+        $count = preg_match_all($pattern, $examples, $sections);
+        if ($count !== 1) {
+            throw new RuntimeException($locale . ' diagnostic examples must contain exactly one section for ' . $code . '.');
+        }
+        foreach ($markers as $marker) {
+            if (!str_contains($sections[1][0], $marker)) {
+                throw new RuntimeException($locale . ' diagnostic example ' . $code . ' is missing ' . $marker);
+            }
+        }
+        if (!str_contains($sections[1][0], '```')) {
+            throw new RuntimeException($locale . ' diagnostic example ' . $code . ' has no visible code/configuration example.');
+        }
+    }
+}
+
 foreach (['AGENTS.md', 'README.md', 'README.en.md', 'CHANGELOG.md'] as $document) {
     if (!is_file($root . '/' . $document)) {
         throw new RuntimeException($document . ' is missing.');

@@ -4,8 +4,47 @@ declare(strict_types=1);
 
 namespace Wolfcharaa\MessageBus\Internal\Registry;
 
+use Wolfcharaa\MessageBus\Diagnostics\DiagnosticAdvice;
 use Wolfcharaa\MessageBus\Registry\DiagnosticSeverity;
 use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
+
+/** @internal Owns concise exception text while diagnostics retain complete structured details. */
+final class RegistryDiagnosticFormatter
+{
+    /** @param list<RegistryDiagnostic> $diagnostics */
+    public static function exceptionMessage(string $operation, array $diagnostics): string
+    {
+        $first = $diagnostics[0] ?? null;
+        if (!$first instanceof RegistryDiagnostic) {
+            return $operation . ' failed without a structured diagnostic.';
+        }
+
+        $subject = $first->symbol === null
+            ? ''
+            : ' Subject: ' . ($first->subjectKind ?? 'symbol') . ' "' . $first->symbol . '".';
+        $advice = $first->advice;
+        $action = $advice instanceof DiagnosticAdvice
+            ? \sprintf(
+                ' Owner: %s. Cause: %s Fix: %s Verify: %s Retry: %s',
+                $advice->owner->value,
+                $advice->cause,
+                $advice->remediation,
+                $advice->verification,
+                $advice->retryGuidance,
+            )
+            : '';
+
+        return \sprintf(
+            '%s failed with %d error(s). First error [%s]: %s%s%s Run registry:check for the complete diagnostic list.',
+            $operation,
+            \count($diagnostics),
+            $first->code,
+            rtrim($first->summary ?? $first->message, ". \t\n\r\0\x0B") . '.',
+            $subject,
+            $action,
+        );
+    }
+}
 
 /** @internal Owns the complete, field-repeating diagnostic message invariant. */
 final class RegistryDiagnosticFactory

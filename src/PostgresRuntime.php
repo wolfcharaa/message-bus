@@ -20,6 +20,7 @@ use Wolfcharaa\MessageBus\HandlerServiceResolver;
 use Wolfcharaa\MessageBus\Idempotency\IdempotencyRuntime;
 use Wolfcharaa\MessageBus\Identity\IdentityGenerator;
 use Wolfcharaa\MessageBus\Identity\RandomIdentityGenerator;
+use Wolfcharaa\MessageBus\Internal\Registry\RegistryDiagnosticFormatter;
 use Wolfcharaa\MessageBus\Metadata\MetadataEnricher;
 use Wolfcharaa\MessageBus\Metadata\MetadataSchema;
 use Wolfcharaa\MessageBus\Middleware\HandlerMiddlewareResolver;
@@ -31,7 +32,6 @@ use Wolfcharaa\MessageBus\Observability\ObserverFailureSink;
 use Wolfcharaa\MessageBus\Observability\RuntimeFailureSink;
 use Wolfcharaa\MessageBus\Observability\RuntimeObserver;
 use Wolfcharaa\MessageBus\Registry\CompiledRegistry;
-use Wolfcharaa\MessageBus\Registry\RegistryDiagnostic;
 use Wolfcharaa\MessageBus\Routing\DeliveryRoutes;
 use Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule;
 use Wolfcharaa\MessageBus\SystemClock;
@@ -101,12 +101,10 @@ final readonly class PostgresRuntime
         ))->validate($registry);
         if ($configurationDiagnostics !== []) {
             throw new InvalidMessageBusConfiguration(
-                'MessageBus PostgreSQL runtime configuration failed with '
-                    . \count($configurationDiagnostics) . ' error(s): '
-                    . implode(' | ', array_map(
-                        static fn(RegistryDiagnostic $diagnostic): string => $diagnostic->message,
-                        $configurationDiagnostics,
-                    )),
+                RegistryDiagnosticFormatter::exceptionMessage(
+                    'MessageBus PostgreSQL runtime configuration',
+                    $configurationDiagnostics,
+                ),
                 $configurationDiagnostics,
             );
         }

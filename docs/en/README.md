@@ -36,6 +36,7 @@ example.
 - [Custom delivery backend](guides/custom-delivery-backend.md)
 - [Testing durable messages](guides/testing-durable-messages.md)
 - [Troubleshooting diagnostics](guides/troubleshooting-diagnostics.md)
+- [Correction examples for every diagnostic](guides/diagnostic-examples.md)
 
 ## Operations
 

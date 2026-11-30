@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Made every library diagnostic actionable at the point of failure: registry,
+  runtime, retained status, and CLI output now share safe typed owner, cause,
+  remediation, verification, and retry guidance while preserving schema-1
+  retained JSON and frozen CLI error fields. Human-readable output renders each
+  fact once, duplicate durable names identify both owners and available source
+  paths, and promoted configuration exceptions explain the first complete
+  correction without embedding the full list repeatedly. Paired troubleshooting
+  guides map every stable code, and paired example catalogs show incorrect and
+  corrected fragments plus a verification path for all 58 codes.
+
 ## 7.0.0 — 2026-11-30
 
 - Froze the complete beta.9 public API and persisted/CLI identifiers as the
