@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 7.0.1 — 2026-12-01
 
 - Made every library diagnostic actionable at the point of failure: registry,
   runtime, retained status, and CLI output now share safe typed owner, cause,
