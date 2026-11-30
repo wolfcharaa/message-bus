@@ -158,6 +158,8 @@ composer analyse
 composer cs:check
 composer rector:check
 composer api:check
+composer compatibility:check
+composer compatibility:stable
 composer docs:check
 composer skills:validate
 ```

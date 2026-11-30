@@ -1,0 +1,3688 @@
+{
+    "schema": "message-bus-stable-compatibility-baseline/v1",
+    "line": "7.0",
+    "source": {
+        "ref": "v7.0.0-beta.9",
+        "commit": "55ba8baccdc4d6083a6c3e454cf0f9e01e1d1ade"
+    },
+    "public_api": {
+        "schema": "message-bus-public-api/v1",
+        "symbols": {
+            "Wolfcharaa\\MessageBus\\Adapter\\InMemoryDeliveryBackend": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend"
+                ],
+                "methods": [
+                    "__construct(Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator)",
+                    "accept(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery): Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance",
+                    "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
+                    "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "claim(string $profile, string $workerId): ?Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery",
+                    "fail(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, string $summary): bool",
+                    "heartbeat(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "markHandlerStarted(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, ?int $childPid = NULL): bool",
+                    "prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "recoverExpired(int $limit): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "replay(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt",
+                    "status(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId): ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus",
+                    "succeed(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresAtomicIdempotencyBoundary": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary"
+                ],
+                "methods": [
+                    "__construct(PDO $pdo, string $schema = 'public')",
+                    "execute(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyAttempt $attempt, callable $effect): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyResult"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend"
+                ],
+                "methods": [
+                    "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, string $schema = 'public')",
+                    "accept(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery): Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance",
+                    "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
+                    "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "claim(string $profile, string $workerId): ?Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery",
+                    "fail(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, string $summary): bool",
+                    "heartbeat(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "markHandlerStarted(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, ?int $childPid = NULL): bool",
+                    "prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "recoverExpired(int $limit): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "replay(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt",
+                    "status(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId): ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus",
+                    "succeed(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresIdempotencyMaintenance": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance"
+                ],
+                "methods": [
+                    "__construct(PDO $pdo, string $schema = 'public')",
+                    "pruneExpired(DateTimeImmutable $at, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresRuntime": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "static create(PDO $pdo, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes = NULL, ?Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs = NULL, array $nativeConcretePaths = array (\n), string $schema = 'public', Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers $failureClassifiers = new Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema $metadataSchema = new Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema, ?Wolfcharaa\\MessageBus\\Metadata\\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeFailureSink): Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresRuntime"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend $backend",
+                    "readonly Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresIdempotencyMaintenance $idempotencyMaintenance",
+                    "readonly Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schemaManager",
+                    "readonly Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresWorkerControl $workerControl",
+                    "readonly Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs",
+                    "readonly Wolfcharaa\\MessageBus\\DefaultMessageBus $bus",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance $deliveryMaintenance",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations $deliveries",
+                    "readonly Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry",
+                    "readonly Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime $worker",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(PDO $pdo, string $schema = 'public', Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest $manifest = new Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest)",
+                    "installationFingerprint(): string",
+                    "migrate(): void",
+                    "validate(): void",
+                    "validateCatalog(): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresWorkerControl": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations"
+                ],
+                "methods": [
+                    "__construct(PDO $pdo, string $schema = 'public')",
+                    "pause(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt",
+                    "prune(DateTimeImmutable $olderThan, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Worker\\WorkerPruneReport",
+                    "report(Wolfcharaa\\MessageBus\\Worker\\WorkerStatus $status): void",
+                    "resume(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt",
+                    "state(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope): Wolfcharaa\\MessageBus\\Worker\\WorkerControlState",
+                    "statuses(Wolfcharaa\\MessageBus\\Worker\\WorkerStatusFilter $filter = new Wolfcharaa\\MessageBus\\Worker\\WorkerStatusFilter): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaManifest": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(?string $resources = NULL)",
+                    "catalog(): array",
+                    "migrations(): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Postgres\\SchemaMigration": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $component, string $migrationId, string $sql, string $checksum)",
+                    "key(): string"
+                ],
+                "properties": [
+                    "readonly string $checksum",
+                    "readonly string $component",
+                    "readonly string $migrationId",
+                    "readonly string $sql"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Psr\\Container\\PsrContainerHandlerServiceResolver": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\HandlerServiceResolver"
+                ],
+                "methods": [
+                    "__construct(Psr\\Container\\ContainerInterface $container)",
+                    "get(string $class): object",
+                    "has(string $class): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Adapter\\Symfony\\Console": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "static delivery(Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations $operations, Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance $maintenance, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies): Symfony\\Component\\Console\\Application",
+                    "static doctor(string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL): Symfony\\Component\\Console\\Application",
+                    "static idempotency(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance $maintenance): Symfony\\Component\\Console\\Application",
+                    "static registerDelivery(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations $operations, Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance $maintenance, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies): void",
+                    "static registerDoctor(Symfony\\Component\\Console\\Application $application, string $artifactPath, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, int $workerStaleAfterSeconds = 30, ?string $expectedApplicationBuildId = NULL, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL): void",
+                    "static registerIdempotency(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance $maintenance): void",
+                    "static registerRegistry(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler, Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource $source, string $artifactPath, ?string $applicationBuildId = NULL): void",
+                    "static registerSchema(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema): void",
+                    "static registerWorker(Symfony\\Component\\Console\\Application $application, Wolfcharaa\\MessageBus\\Worker\\PcntlWorkerSupervisor $supervisor, Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control): void",
+                    "static registry(Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler, Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource $source, string $artifactPath, ?string $applicationBuildId = NULL): Symfony\\Component\\Console\\Application",
+                    "static schema(Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresSchemaManager $schema): Symfony\\Component\\Console\\Application",
+                    "static worker(Wolfcharaa\\MessageBus\\Worker\\PcntlWorkerSupervisor $supervisor, Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control): Symfony\\Component\\Console\\Application"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Attribute\\Delivery": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Attribute\\Handler": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(?string $subscriptionId = NULL, ?string $bindingId = NULL, array $middleware = array (\n))"
+                ],
+                "properties": [
+                    "readonly ?string $bindingId",
+                    "readonly ?string $subscriptionId",
+                    "readonly array $middleware"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Attribute\\MessageName": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $value)"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Attribute\\Payload": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(int $version = 1, string $codec = 'json')"
+                ],
+                "properties": [
+                    "readonly int $version",
+                    "readonly string $codec"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\EncodedPayload": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $messageName, int $version, string $codec, string $bytes, ?string $objectGraphFingerprint = NULL)",
+                    "contentType(): string"
+                ],
+                "properties": [
+                    "readonly ?string $objectGraphFingerprint",
+                    "readonly int $version",
+                    "readonly string $bytes",
+                    "readonly string $codec",
+                    "readonly string $messageName"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\JsonMessageCodec": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
+                ],
+                "methods": [
+                    "__construct(string $messageClass, int $maximumJsonDepth = 512)",
+                    "codecId(): string",
+                    "compatibilityFingerprint(): ?string",
+                    "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
+                    "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): string"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\MessageCodec": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "codecId(): string",
+                    "compatibilityFingerprint(): ?string",
+                    "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
+                    "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): string"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\MessageCodecs": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $encoders, array $decoders, Wolfcharaa\\MessageBus\\Codec\\PayloadLimits $limits = new Wolfcharaa\\MessageBus\\Codec\\PayloadLimits)",
+                    "canEncode(string $messageClass): bool",
+                    "decode(Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
+                    "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): Wolfcharaa\\MessageBus\\Codec\\EncodedPayload",
+                    "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $nativeConcretePaths = array (\n), Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler $nativeGraphCompiler = new Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler, Wolfcharaa\\MessageBus\\Codec\\PayloadLimits $limits = new Wolfcharaa\\MessageBus\\Codec\\PayloadLimits): Wolfcharaa\\MessageBus\\Codec\\MessageCodecs"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\MessageUpcaster": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "upcast(array $payload): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\PayloadLimits": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(int $maximumBytes = 0, int $maximumJsonDepth = 512, int $maximumNativeDepth = 0)"
+                ],
+                "properties": [
+                    "readonly int $maximumBytes",
+                    "readonly int $maximumJsonDepth",
+                    "readonly int $maximumNativeDepth"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\PhpNativeMessageCodec": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
+                ],
+                "methods": [
+                    "__construct(string $messageClass, Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraph $typeGraph, int $maximumNativeDepth = 0)",
+                    "codecId(): string",
+                    "compatibilityFingerprint(): string",
+                    "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
+                    "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): string"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraph": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $classes, array $classMetadata, array $properties, string $fingerprint)",
+                    "toJson(): string"
+                ],
+                "properties": [
+                    "readonly array $classMetadata",
+                    "readonly array $classes",
+                    "readonly array $properties",
+                    "readonly string $fingerprint"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraphCompiler": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "compile(string $messageClass, array $concretePaths = array (\n)): Wolfcharaa\\MessageBus\\Codec\\PhpNativeTypeGraph"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Codec\\UpcastingJsonMessageCodec": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Codec\\MessageCodec"
+                ],
+                "methods": [
+                    "__construct(string $messageClass, array $upcasters, int $maximumJsonDepth = 512)",
+                    "codecId(): string",
+                    "compatibilityFingerprint(): ?string",
+                    "decode(string $payload): Wolfcharaa\\MessageBus\\Contract\\Message",
+                    "encode(Wolfcharaa\\MessageBus\\Contract\\Message $message): string"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\CancellationRequested": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\CancellationSignal": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "isRequested(): bool",
+                    "throwIfRequested(): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\DefaultMessageContext": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Context\\MessageContext"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextSeed $seed)",
+                    "cancellation(): Wolfcharaa\\MessageBus\\Context\\CancellationSignal",
+                    "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed",
+                    "metadata(): Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\DefaultMessageContextFactory": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Context\\MessageContextFactory"
+                ],
+                "methods": [
+                    "create(Wolfcharaa\\MessageBus\\Context\\MessageContextSeed $seed): Wolfcharaa\\MessageBus\\Context\\MessageContext"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\MessageContext": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "cancellation(): Wolfcharaa\\MessageBus\\Context\\CancellationSignal",
+                    "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed",
+                    "metadata(): Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\MessageContextFactories": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver"
+                ],
+                "methods": [
+                    "__construct(array $factories = array (\n))",
+                    "factory(string $context): Wolfcharaa\\MessageBus\\Context\\MessageContextFactory",
+                    "has(string $context): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\MessageContextFactory": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "create(Wolfcharaa\\MessageBus\\Context\\MessageContextSeed $seed): Wolfcharaa\\MessageBus\\Context\\MessageContext"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "factory(string $context): Wolfcharaa\\MessageBus\\Context\\MessageContextFactory",
+                    "has(string $context): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\MessageContextSeed": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Context\\CancellationSignal $cancellation)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Context\\CancellationSignal $cancellation",
+                    "readonly Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher",
+                    "readonly Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Context\\NullCancellationSignal": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Context\\CancellationSignal"
+                ],
+                "methods": [
+                    "isRequested(): bool",
+                    "throwIfRequested(): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\Command": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Contract\\Message"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\Event": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Contract\\Message"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\Message": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\MessageBus": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\Query": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Contract\\Message"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Contract\\Request": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Contract\\Message"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\DefaultMessageBus": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Contract\\MessageBus"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, ?Wolfcharaa\\MessageBus\\DurableRuntime $durable = NULL, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities = new Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator, Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema $metadataSchema = new Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema, ?Wolfcharaa\\MessageBus\\Metadata\\MetadataEnricher $metadataEnricher = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink)",
+                    "dispatch(Wolfcharaa\\MessageBus\\Contract\\Message $message): mixed"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\CancellationOutcome": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "AlreadyRequested = 'already_requested'",
+                    "AlreadyTerminal = 'already_terminal'",
+                    "CancelledBeforeStart = 'cancelled_before_start'",
+                    "NotFound = 'not_found'",
+                    "RequestedRunning = 'requested_running'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\CancellationOutcome $outcome, DateTimeImmutable $recordedAt)"
+                ],
+                "properties": [
+                    "readonly DateTimeImmutable $recordedAt",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\CancellationOutcome $outcome",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery": {
+                "kind": "class",
+                "role": "spi",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery, Wolfcharaa\\MessageBus\\Delivery\\DeliveryAttempt $attempt, Wolfcharaa\\MessageBus\\Identity\\LeaseToken $leaseToken, DateTimeImmutable $leaseExpiresAt)"
+                ],
+                "properties": [
+                    "readonly DateTimeImmutable $leaseExpiresAt",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryAttempt $attempt",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\LeaseToken $leaseToken"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\ControlActor": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $actor, string $reason, ?string $reference = NULL, ?string $operationId = NULL, ?string $idempotencyKey = NULL, array $metadata = array (\n))"
+                ],
+                "properties": [
+                    "readonly ?string $idempotencyKey",
+                    "readonly ?string $operationId",
+                    "readonly ?string $reference",
+                    "readonly array $metadata",
+                    "readonly string $actor",
+                    "readonly string $reason"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance": {
+                "kind": "class",
+                "role": "spi",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryAttempt": {
+                "kind": "class",
+                "role": "spi",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, int $number, DateTimeImmutable $startedAt, ?DateTimeImmutable $finishedAt = NULL, ?string $outcome = NULL)"
+                ],
+                "properties": [
+                    "readonly ?DateTimeImmutable $finishedAt",
+                    "readonly ?string $outcome",
+                    "readonly DateTimeImmutable $startedAt",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
+                    "readonly int $number"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft": {
+                "kind": "class",
+                "role": "spi",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata, Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload, string $targetId, string $handlerClass, string $handlerMethod, string $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $replayOf = NULL, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role = Wolfcharaa\\MessageBus\\Registry\\MessageRole::Command)"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $replayOf",
+                    "readonly Wolfcharaa\\MessageBus\\Codec\\EncodedPayload $payload",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
+                    "readonly Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata $metadata",
+                    "readonly Wolfcharaa\\MessageBus\\Registry\\MessageRole $role",
+                    "readonly string $handlerClass",
+                    "readonly string $handlerMethod",
+                    "readonly string $profile",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryMaintenance": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend)",
+                    "prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "recoverExpired(int $limit): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryOperations": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend)",
+                    "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
+                    "replay(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt",
+                    "status(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId): ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(iterable $policies)",
+                    "get(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id): Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy",
+                    "getByValue(string $value): Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy",
+                    "has(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id): bool",
+                    "references(): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id, int $maxAttempts = 1, int $retryDelaySeconds = 0, int $leaseSeconds = 60, int $maxElapsedSeconds = 300, int $priority = 0, bool $idempotent = false, int $idempotencyRetentionSeconds = 86400, int $replayWindowSeconds = 0, int $idempotencySafetyMarginSeconds = 60, bool $retryLostAttempts = false, array $middleware = array (\n))",
+                    "value(): string"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $id",
+                    "readonly array $middleware",
+                    "readonly bool $idempotent",
+                    "readonly bool $retryLostAttempts",
+                    "readonly int $idempotencyRetentionSeconds",
+                    "readonly int $idempotencySafetyMarginSeconds",
+                    "readonly int $leaseSeconds",
+                    "readonly int $maxAttempts",
+                    "readonly int $maxElapsedSeconds",
+                    "readonly int $priority",
+                    "readonly int $replayWindowSeconds",
+                    "readonly int $retryDelaySeconds"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryState": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "isTerminal(): bool",
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Accepted = 'accepted'",
+                    "Cancelled = 'cancelled'",
+                    "Failed = 'failed'",
+                    "OutcomeUnknown = 'outcome_unknown'",
+                    "RetryWait = 'retry_wait'",
+                    "Running = 'running'",
+                    "Staged = 'staged'",
+                    "Succeeded = 'succeeded'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, string $targetId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state, int $attempts, DateTimeImmutable $updatedAt, ?string $lastFailureCategory = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $lastFailureAttemptId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic $lastFailure = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $lastFailureAttemptId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic $lastFailure",
+                    "readonly ?string $lastFailureCategory",
+                    "readonly DateTimeImmutable $updatedAt",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryState $state",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly int $attempts",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "accept(Wolfcharaa\\MessageBus\\Delivery\\DeliveryDraft $delivery): Wolfcharaa\\MessageBus\\Delivery\\DeliveryAcceptance",
+                    "cancel(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\CancellationReceipt",
+                    "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "claim(string $profile, string $workerId): ?Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery",
+                    "fail(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, string $summary): bool",
+                    "heartbeat(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "markHandlerStarted(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, ?int $childPid = NULL): bool",
+                    "prune(DateTimeImmutable $terminalBefore, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "recoverExpired(int $limit): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport",
+                    "replay(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy, Wolfcharaa\\MessageBus\\Delivery\\ControlActor $actor): Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt",
+                    "status(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId): ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryStatus",
+                    "succeed(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\FailureCategory": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Cancelled = 'cancelled'",
+                    "ClassifierError = 'classifier_error'",
+                    "Incompatible = 'incompatible'",
+                    "OutcomeUnknown = 'outcome_unknown'",
+                    "Retryable = 'retryable'",
+                    "Terminal = 'terminal'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\FailureClassification": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category, ?Throwable $classifierFailure = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Throwable $classifierFailure",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\FailureCategory $category"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\FailureClassifier": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "classify(Throwable $failure): ?Wolfcharaa\\MessageBus\\Delivery\\FailureCategory"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(?Wolfcharaa\\MessageBus\\Delivery\\FailureClassifier $application = NULL)",
+                    "classify(Throwable $failure): Wolfcharaa\\MessageBus\\Delivery\\FailureCategory",
+                    "classifyDetailed(Throwable $failure): Wolfcharaa\\MessageBus\\Delivery\\FailureClassification"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(int $examined, int $changed, bool $hasMore)"
+                ],
+                "properties": [
+                    "readonly bool $hasMore",
+                    "readonly int $changed",
+                    "readonly int $examined"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Delivery\\ReplayReceipt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $originalDeliveryId, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $newDeliveryId, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $newDeliveryId",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $originalDeliveryId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\DurableRuntime": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies",
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\CleanupFailed": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $operation, Throwable $primaryFailure, array $cleanupFailures)"
+                ],
+                "properties": [
+                    "readonly Throwable $primaryFailure",
+                    "readonly array $cleanupFailures",
+                    "readonly string $operation"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\CommandNotAccepted": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $message, int $code = 0, ?Throwable $previous = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage",
+                    "readonly ?string $messageName",
+                    "readonly ?string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\DeliverySettlementFailed": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId, Throwable $primaryFailure, Throwable $settlementFailure)"
+                ],
+                "properties": [
+                    "readonly Throwable $primaryFailure",
+                    "readonly Throwable $settlementFailure",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\IncompatibleDeliveryFailure": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\InvalidMessageBusConfiguration": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $message = 'MessageBus configuration is invalid.', array $diagnostics = array (\n), ?Throwable $previous = NULL)"
+                ],
+                "properties": [
+                    "readonly array $diagnostics"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\OutcomeUnknownDeliveryFailure": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(?Throwable $previous = NULL)"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\PayloadCodecMismatch": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "UnexpectedValueException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $messageName, int $payloadVersion, string $expectedCodec, string $actualCodec)"
+                ],
+                "properties": [
+                    "readonly int $payloadVersion",
+                    "readonly string $actualCodec",
+                    "readonly string $expectedCodec",
+                    "readonly string $messageName"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\PayloadDepthExceeded": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "OverflowException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $messageName, int $payloadVersion, string $codec, int $maximumDepth, ?Throwable $previous = NULL)"
+                ],
+                "properties": [
+                    "readonly int $maximumDepth",
+                    "readonly int $payloadVersion",
+                    "readonly string $codec",
+                    "readonly string $messageName"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\PayloadObjectGraphMismatch": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "UnexpectedValueException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $messageName, int $payloadVersion, string $codec, ?string $expectedFingerprint, ?string $actualFingerprint)"
+                ],
+                "properties": [
+                    "readonly ?string $actualFingerprint",
+                    "readonly ?string $expectedFingerprint",
+                    "readonly int $payloadVersion",
+                    "readonly string $codec",
+                    "readonly string $messageName"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\PayloadSizeExceeded": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "LengthException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $operation, string $messageName, int $payloadVersion, int $maximumBytes, int $actualBytes)"
+                ],
+                "properties": [
+                    "readonly int $actualBytes",
+                    "readonly int $maximumBytes",
+                    "readonly int $payloadVersion",
+                    "readonly string $messageName",
+                    "readonly string $operation"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\PublicationFailed": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt $receipt, array $failures = array (\n))"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt $receipt",
+                    "readonly array $failures"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Exception\\TerminalDeliveryFailure": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\HandlerServiceResolver": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "get(string $class): object",
+                    "has(string $class): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\HandlerServices": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\HandlerServiceResolver"
+                ],
+                "methods": [
+                    "__construct(array $services)",
+                    "get(string $class): object",
+                    "has(string $class): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "execute(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyAttempt $attempt, callable $effect): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyResult"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyAttempt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity $identity, Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId, DateTimeImmutable $retainUntil)"
+                ],
+                "properties": [
+                    "readonly DateTimeImmutable $retainUntil",
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity $identity",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey $key, Wolfcharaa\\MessageBus\\Idempotency\\IntentFingerprint $fingerprint)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey $key",
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IntentFingerprint $fingerprint",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "resolve(Wolfcharaa\\MessageBus\\Contract\\Message $message, string $targetId): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolvers": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $resolvers)",
+                    "has(string $targetId): bool",
+                    "resolve(Wolfcharaa\\MessageBus\\Contract\\Message $message, string $targetId): Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentity",
+                    "targetIds(): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyKey": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $value)",
+                    "digest(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyMaintenance": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "pruneExpired(DateTimeImmutable $at, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Delivery\\MaintenanceReport"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Executed = 'executed'",
+                    "Replayed = 'replayed'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyResult": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome $outcome)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyOutcome $outcome"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolvers $identities, Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary $boundary)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\AtomicIdempotencyBoundary $boundary",
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolvers $identities"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\IntentFingerprint": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $algorithm, int $version, string $digest)"
+                ],
+                "properties": [
+                    "readonly int $version",
+                    "readonly string $algorithm",
+                    "readonly string $digest"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Idempotency\\TargetIdempotencyResolver": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $targetId, Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver $resolver)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyIdentityResolver $resolver",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\AttemptId": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Stringable"
+                ],
+                "methods": [
+                    "__construct(string $value)",
+                    "__toString(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\CorrelationId": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Stringable"
+                ],
+                "methods": [
+                    "__construct(string $value)",
+                    "__toString(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\DeliveryId": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Stringable"
+                ],
+                "methods": [
+                    "__construct(string $value)",
+                    "__toString(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "attemptId(): Wolfcharaa\\MessageBus\\Identity\\AttemptId",
+                    "correlationId(): Wolfcharaa\\MessageBus\\Identity\\CorrelationId",
+                    "deliveryId(): Wolfcharaa\\MessageBus\\Identity\\DeliveryId",
+                    "leaseToken(): Wolfcharaa\\MessageBus\\Identity\\LeaseToken",
+                    "messageId(): Wolfcharaa\\MessageBus\\Identity\\MessageId"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\LeaseToken": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Stringable"
+                ],
+                "methods": [
+                    "__construct(string $value)",
+                    "__toString(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\MessageId": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Stringable"
+                ],
+                "methods": [
+                    "__construct(string $value)",
+                    "__toString(): string"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Identity\\RandomIdentityGenerator": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator"
+                ],
+                "methods": [
+                    "attemptId(): Wolfcharaa\\MessageBus\\Identity\\AttemptId",
+                    "correlationId(): Wolfcharaa\\MessageBus\\Identity\\CorrelationId",
+                    "deliveryId(): Wolfcharaa\\MessageBus\\Identity\\DeliveryId",
+                    "leaseToken(): Wolfcharaa\\MessageBus\\Identity\\LeaseToken",
+                    "messageId(): Wolfcharaa\\MessageBus\\Identity\\MessageId"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Metadata\\MessageMetadata": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId, DateTimeImmutable $createdAt, array $application = array (\n))"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId",
+                    "readonly DateTimeImmutable $createdAt",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId",
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly array $application"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Metadata\\MetadataEnricher": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "enrich(object $message): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Metadata\\MetadataSchema": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $allowedKeys = array (\n))",
+                    "validate(array $values): void"
+                ],
+                "properties": [
+                    "readonly array $allowedKeys"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddleware": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "process(object $message, Wolfcharaa\\MessageBus\\Context\\MessageContext $context, Wolfcharaa\\MessageBus\\Middleware\\NextHandler $next): mixed"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "for(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding, Wolfcharaa\\MessageBus\\HandlerServiceResolver $services, ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy = NULL): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver"
+                ],
+                "methods": [
+                    "__construct(array $global = array (\n))",
+                    "for(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding, Wolfcharaa\\MessageBus\\HandlerServiceResolver $services, ?Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicy $policy = NULL): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Middleware\\NextHandler": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "handle(): mixed"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage, string $failureClass, ?string $relatedFailureClass = NULL)",
+                    "encode(): string",
+                    "normalized(): array",
+                    "static fromThrowable(Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage, Throwable $failure, ?Throwable $relatedFailure = NULL): Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic",
+                    "static tryFromEncoded(string $encoded): ?Wolfcharaa\\MessageBus\\Observability\\FailureDiagnostic"
+                ],
+                "properties": [
+                    "readonly ?string $relatedFailureClass",
+                    "readonly Wolfcharaa\\MessageBus\\Observability\\FailureStage $stage",
+                    "readonly string $code",
+                    "readonly string $failureClass",
+                    "readonly string $fingerprint",
+                    "readonly string $summary"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\FailureStage": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "code(): string",
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static",
+                    "summary(): string"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "ContextCreation = 'context_creation'",
+                    "DeliveryAcceptance = 'delivery_acceptance'",
+                    "DeliverySettlement = 'delivery_settlement'",
+                    "Dispatch = 'dispatch'",
+                    "FailureClassification = 'failure_classification'",
+                    "HandlerExecution = 'handler_execution'",
+                    "HandlerResolution = 'handler_resolution'",
+                    "Idempotency = 'idempotency'",
+                    "LeaseRecovery = 'lease_recovery'",
+                    "PayloadDecode = 'payload_decode'",
+                    "TargetResolution = 'target_resolution'",
+                    "WorkerFork = 'worker_fork'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink"
+                ],
+                "methods": [
+                    "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\NullRuntimeFailureSink": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink"
+                ],
+                "methods": [
+                    "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver"
+                ],
+                "methods": [
+                    "observe(Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\PsrLogRuntimeFailureSink": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink"
+                ],
+                "methods": [
+                    "__construct(Psr\\Log\\LoggerInterface $logger)",
+                    "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\PsrLogRuntimeObserver": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver"
+                ],
+                "methods": [
+                    "__construct(Psr\\Log\\LoggerInterface $logger)",
+                    "observe(Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Observability\\RuntimeEventType $type, DateTimeImmutable $occurredAt, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId = NULL, ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId = NULL, ?string $messageName = NULL, ?string $targetId = NULL, ?string $workerId = NULL, ?string $route = NULL, ?string $profile = NULL, ?int $attemptNumber = NULL, ?int $durationMicroseconds = NULL, ?string $outcome = NULL, ?string $failureCategory = NULL, ?string $failureClass = NULL, ?string $errorFingerprint = NULL, int $schemaVersion = 1, ?string $failureCode = NULL, ?string $failureStage = NULL, ?string $failureSummary = NULL, ?string $relatedFailureClass = NULL)",
+                    "normalized(): array",
+                    "severity(): Wolfcharaa\\MessageBus\\Observability\\RuntimeEventSeverity"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\AttemptId $attemptId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\CorrelationId $correlationId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $causationId",
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly ?int $attemptNumber",
+                    "readonly ?int $durationMicroseconds",
+                    "readonly ?string $errorFingerprint",
+                    "readonly ?string $failureCategory",
+                    "readonly ?string $failureClass",
+                    "readonly ?string $failureCode",
+                    "readonly ?string $failureStage",
+                    "readonly ?string $failureSummary",
+                    "readonly ?string $messageName",
+                    "readonly ?string $outcome",
+                    "readonly ?string $profile",
+                    "readonly ?string $relatedFailureClass",
+                    "readonly ?string $route",
+                    "readonly ?string $targetId",
+                    "readonly ?string $workerId",
+                    "readonly DateTimeImmutable $occurredAt",
+                    "readonly Wolfcharaa\\MessageBus\\Observability\\RuntimeEventType $type",
+                    "readonly int $schemaVersion"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\RuntimeEventSeverity": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Debug = 'debug'",
+                    "Error = 'error'",
+                    "Warning = 'warning'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\RuntimeEventType": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "requiredFields(): array",
+                    "severity(): Wolfcharaa\\MessageBus\\Observability\\RuntimeEventSeverity",
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "AttemptFailed = 'attempt_failed'",
+                    "AttemptStarted = 'attempt_started'",
+                    "AttemptSucceeded = 'attempt_succeeded'",
+                    "DeliveryAccepted = 'delivery_accepted'",
+                    "DeliveryRecovered = 'delivery_recovered'",
+                    "DispatchCompleted = 'dispatch_completed'",
+                    "DispatchFailed = 'dispatch_failed'",
+                    "DispatchStarted = 'dispatch_started'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "report(Throwable $failure, Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "observe(Wolfcharaa\\MessageBus\\Observability\\RuntimeEvent $event): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Receipt\\CommandReceipt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, Wolfcharaa\\MessageBus\\Receipt\\PublicationEntry $entry)"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly Wolfcharaa\\MessageBus\\Receipt\\PublicationEntry $entry"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Receipt\\PublicationEntry": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $targetId, Wolfcharaa\\MessageBus\\Receipt\\PublicationOutcome $outcome, ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId = NULL, ?string $failureCategory = NULL, ?string $failureSummary = NULL, ?string $failureClass = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Identity\\DeliveryId $deliveryId",
+                    "readonly ?string $failureCategory",
+                    "readonly ?string $failureClass",
+                    "readonly ?string $failureSummary",
+                    "readonly Wolfcharaa\\MessageBus\\Receipt\\PublicationOutcome $outcome",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Receipt\\PublicationOutcome": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Accepted = 'accepted'",
+                    "Completed = 'completed'",
+                    "Failed = 'failed'",
+                    "Staged = 'staged'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Receipt\\PublicationReceipt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId, array $entries)",
+                    "isComplete(): bool"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Identity\\MessageId $messageId",
+                    "readonly array $entries"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $bindings, string $fingerprint)",
+                    "bindings(): array",
+                    "handlersFor(Wolfcharaa\\MessageBus\\Contract\\Message $message): array"
+                ],
+                "properties": [
+                    "readonly string $fingerprint"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\ComposerClassMapSource": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
+                ],
+                "methods": [
+                    "__construct(array $classMapFiles, array $namespacePrefixes)",
+                    "classes(): iterable"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\ComposerDirectoryClassSource": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RefreshableRegistryClassDiscoverySource",
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoverySource",
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
+                ],
+                "methods": [
+                    "__construct(array $directories, array $namespacePrefixes, array $excludedDirectories = array (\n))",
+                    "classes(): iterable",
+                    "discover(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResult",
+                    "resources(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResources",
+                    "static fromComposerJson(string $composerJsonPath): Wolfcharaa\\MessageBus\\Registry\\ComposerDirectoryClassSource"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity": {
+                "kind": "enum",
+                "role": "tooling",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Error = 'error'",
+                    "Warning = 'warning'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\ExplicitClassSource": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
+                ],
+                "methods": [
+                    "__construct(array $classes)",
+                    "classes(): iterable"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\HandlerBinding": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $id, string $messageClass, Wolfcharaa\\MessageBus\\Registry\\MessageRole $role, string $handlerClass, string $method, ?string $contextClass, ?string $subscriptionId, array $middleware = array (\n), ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute $deliveryRoute = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute $deliveryRoute",
+                    "readonly ?string $contextClass",
+                    "readonly ?string $subscriptionId",
+                    "readonly Wolfcharaa\\MessageBus\\Registry\\MessageRole $role",
+                    "readonly array $middleware",
+                    "readonly string $handlerClass",
+                    "readonly string $id",
+                    "readonly string $messageClass",
+                    "readonly string $method"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\MessageRole": {
+                "kind": "enum",
+                "role": "tooling",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Command = 'command'",
+                    "Event = 'event'",
+                    "Query = 'query'",
+                    "Request = 'request'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RefreshableRegistryClassDiscoverySource": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoverySource",
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
+                ],
+                "methods": [
+                    "resources(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResources"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $registryFingerprint, array $bindings, ?string $applicationBuildId, string $contentHash)",
+                    "assertApplicationBuildId(string $expected): void",
+                    "registry(): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry",
+                    "static fromJson(string $json): Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact",
+                    "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, ?string $applicationBuildId = NULL): Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact",
+                    "toJson(): string"
+                ],
+                "properties": [
+                    "readonly ?string $applicationBuildId",
+                    "readonly array $bindings",
+                    "readonly string $contentHash",
+                    "readonly string $registryFingerprint"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactLoader": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler $compiler = new Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler, Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore $store = new Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore)",
+                    "load(string $artifactPath, Wolfcharaa\\MessageBus\\Registry\\RegistryRefreshPolicy $policy = Wolfcharaa\\MessageBus\\Registry\\RegistryRefreshPolicy::PrecompiledOnly, ?Wolfcharaa\\MessageBus\\Registry\\RefreshableRegistryClassDiscoverySource $source = NULL, ?string $applicationBuildId = NULL): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryArtifactStore": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "load(string $path, ?string $expectedApplicationBuildId = NULL): Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact",
+                    "write(Wolfcharaa\\MessageBus\\Registry\\RegistryArtifact $artifact, string $path): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryClassCandidate": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $class, string $sourcePath)"
+                ],
+                "properties": [
+                    "readonly string $class",
+                    "readonly string $sourcePath"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResources": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $configurationFingerprint, array $files, array $directories)"
+                ],
+                "properties": [
+                    "readonly array $directories",
+                    "readonly array $files",
+                    "readonly string $configurationFingerprint"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResult": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $candidates, array $diagnostics = array (\n), ?Throwable $primaryCause = NULL)"
+                ],
+                "properties": [
+                    "readonly ?Throwable $primaryCause",
+                    "readonly array $candidates",
+                    "readonly array $diagnostics"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoverySource": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource"
+                ],
+                "methods": [
+                    "discover(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResult"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "classes(): iterable"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryCompilationResult": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(?Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, array $diagnostics, ?Throwable $primaryCause = NULL)",
+                    "isValid(): bool",
+                    "requireRegistry(): Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry"
+                ],
+                "properties": [
+                    "readonly ?Throwable $primaryCause",
+                    "readonly ?Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry",
+                    "readonly array $diagnostics"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryCompiler": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, array $rules = array (\n))",
+                    "compile(Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource $source): Wolfcharaa\\MessageBus\\Registry\\RegistryCompilationResult"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryDiagnostic": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $code, Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity $severity, string $message, ?string $symbol = NULL, ?string $rule = NULL, ?string $subjectKind = NULL, ?string $expected = NULL, ?string $actual = NULL, ?string $causeClass = NULL, ?string $sourcePath = NULL)",
+                    "normalized(): array"
+                ],
+                "properties": [
+                    "readonly ?string $actual",
+                    "readonly ?string $causeClass",
+                    "readonly ?string $expected",
+                    "readonly ?string $rule",
+                    "readonly ?string $sourcePath",
+                    "readonly ?string $subjectKind",
+                    "readonly ?string $symbol",
+                    "readonly Wolfcharaa\\MessageBus\\Registry\\DiagnosticSeverity $severity",
+                    "readonly string $code",
+                    "readonly string $message"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryRefreshPolicy": {
+                "kind": "enum",
+                "role": "tooling",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "PrecompiledOnly = 'precompiled_only'",
+                    "WhenStale = 'when_stale'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Registry\\RegistryValidationRule": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "validate(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)",
+                    "profileValue(): string"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $routes)",
+                    "has(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding): bool",
+                    "route(Wolfcharaa\\MessageBus\\Registry\\HandlerBinding $binding): Wolfcharaa\\MessageBus\\Routing\\DeliveryRoute",
+                    "static fromRegistry(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry): Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Routing\\RuntimeConfigurationRule": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Registry\\RegistryValidationRule"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Routing\\DeliveryRoutes $routes, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles $profiles, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL)",
+                    "validate(Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\SystemClock": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Psr\\Clock\\ClockInterface"
+                ],
+                "methods": [
+                    "now(): DateTimeImmutable"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportConfiguration": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(array $messages, array $targets)",
+                    "message(string $legacyName): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6MessageMigration",
+                    "target(string $legacyBindingId): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6TargetMigration"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportFailed": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": false,
+                "parent": "RuntimeException",
+                "interfaces": [
+                    "Stringable",
+                    "Throwable"
+                ],
+                "methods": [
+                    "__construct(string $legacyQueueJobId, Throwable $previous)"
+                ],
+                "properties": [
+                    "readonly string $legacyQueueJobId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(int $examined, int $imported, int $alreadyImported, bool $hasMore, bool $dryRun, ?string $nextCursor = NULL)"
+                ],
+                "properties": [
+                    "readonly ?string $nextCursor",
+                    "readonly bool $dryRun",
+                    "readonly bool $hasMore",
+                    "readonly int $alreadyImported",
+                    "readonly int $examined",
+                    "readonly int $imported"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6MessageMigration": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(callable $decode)"
+                ],
+                "properties": [
+                    "readonly Closure $decode"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6QueueImporter": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(PDO $pdo, Wolfcharaa\\MessageBus\\Adapter\\Postgres\\PostgresDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicies $policies, Wolfcharaa\\MessageBus\\Identity\\IdentityGenerator $identities, Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportConfiguration $configuration, string $schema = 'public')",
+                    "import(DateTimeImmutable $terminalCutoff, int $limit = 100, bool $execute = false, ?string $afterLegacyQueueJobId = NULL): Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6ImportReport"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Tooling\\Migration\\V6TargetMigration": {
+                "kind": "class",
+                "role": "tooling",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $targetId, Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile, Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy)",
+                    "profileValue(): string"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Delivery\\DeliveryPolicyId $policy",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $profile",
+                    "readonly string $targetId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "createAfterFork(): Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\ChildRuntimeBuilder": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "create(): Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\DefaultFailureClassifier": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Delivery\\FailureClassifier"
+                ],
+                "methods": [
+                    "classify(Throwable $failure): ?Wolfcharaa\\MessageBus\\Delivery\\FailureCategory"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Delivery\\DurableDeliveryBackend $backend, Wolfcharaa\\MessageBus\\Codec\\MessageCodecs $codecs, Wolfcharaa\\MessageBus\\Registry\\CompiledRegistry $registry, Wolfcharaa\\MessageBus\\HandlerServiceResolver $handlers, Wolfcharaa\\MessageBus\\Contract\\MessageBus $dispatcher, Wolfcharaa\\MessageBus\\Context\\MessageContextFactoryResolver $contextFactories = new Wolfcharaa\\MessageBus\\Context\\MessageContextFactories, Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewareResolver $middleware = new Wolfcharaa\\MessageBus\\Middleware\\HandlerMiddlewares, Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers $classifiers = new Wolfcharaa\\MessageBus\\Delivery\\FailureClassifiers, Wolfcharaa\\MessageBus\\Observability\\RuntimeObserver $observer = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeObserver, Wolfcharaa\\MessageBus\\Observability\\ObserverFailureSink $observerFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullObserverFailureSink, Psr\\Clock\\ClockInterface $clock = new Wolfcharaa\\MessageBus\\SystemClock, ?Wolfcharaa\\MessageBus\\Idempotency\\IdempotencyRuntime $idempotency = NULL, Wolfcharaa\\MessageBus\\Observability\\RuntimeFailureSink $runtimeFailureSink = new Wolfcharaa\\MessageBus\\Observability\\NullRuntimeFailureSink)",
+                    "cancellationRequested(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "claim(Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, string $workerId): ?Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery",
+                    "execute(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim, ?int $childPid = NULL, string $workerId = 'unknown', string $profile = 'unknown'): Wolfcharaa\\MessageBus\\Worker\\WorkerIteration",
+                    "forkFailed(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): Wolfcharaa\\MessageBus\\Worker\\WorkerIteration",
+                    "heartbeat(Wolfcharaa\\MessageBus\\Delivery\\ClaimedDelivery $claim): bool",
+                    "runOnce(Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, string $workerId): Wolfcharaa\\MessageBus\\Worker\\WorkerIteration"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\ForkResourceReset": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "resetAfterFork(): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\NativeWorkerProcessSystem": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Worker\\WorkerProcessSystem"
+                ],
+                "methods": [
+                    "available(): bool",
+                    "currentPid(): int",
+                    "fork(): int",
+                    "host(): string",
+                    "installStopSignals(callable $stop): void",
+                    "monotonicTime(): float",
+                    "signal(int $pid, int $signal): void",
+                    "sleep(int $microseconds): void",
+                    "waitNoHang(int $pid): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\PcntlWorkerSupervisor": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime $runtime, Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory $childRuntimeFactory, ?Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations $control = NULL, string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', Wolfcharaa\\MessageBus\\Worker\\WorkerProcessSystem $process = new Wolfcharaa\\MessageBus\\Worker\\NativeWorkerProcessSystem)",
+                    "run(Wolfcharaa\\MessageBus\\Worker\\WorkerProfile $profile, ?callable $shouldStop = NULL): void"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\ResettingChildExecutionFactory": {
+                "kind": "class",
+                "role": "adapter",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [
+                    "Wolfcharaa\\MessageBus\\Worker\\ChildExecutionFactory"
+                ],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\ChildRuntimeBuilder $builder, array $resets)",
+                    "createAfterFork(): Wolfcharaa\\MessageBus\\Worker\\DeliveryWorkerRuntime"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerControlOperations": {
+                "kind": "interface",
+                "role": "application",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "pause(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt",
+                    "prune(DateTimeImmutable $olderThan, int $limit, bool $execute): Wolfcharaa\\MessageBus\\Worker\\WorkerPruneReport",
+                    "report(Wolfcharaa\\MessageBus\\Worker\\WorkerStatus $status): void",
+                    "resume(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, string $actor, string $reason, string $idempotencyKey, ?int $expectedRevision = NULL): Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt",
+                    "state(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope): Wolfcharaa\\MessageBus\\Worker\\WorkerControlState",
+                    "statuses(Wolfcharaa\\MessageBus\\Worker\\WorkerStatusFilter $filter = new Wolfcharaa\\MessageBus\\Worker\\WorkerStatusFilter): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerControlOutcome": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "AlreadyDesired = 'already_desired'",
+                    "Applied = 'applied'",
+                    "RevisionConflict = 'revision_conflict'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerControlReceipt": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlState $state, Wolfcharaa\\MessageBus\\Worker\\WorkerControlOutcome $outcome, ?string $operationId = NULL, ?DateTimeImmutable $acceptedAt = NULL, ?Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $previousDesiredState = NULL, bool $duplicate = false)"
+                ],
+                "properties": [
+                    "readonly ?DateTimeImmutable $acceptedAt",
+                    "readonly ?Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $previousDesiredState",
+                    "readonly ?string $operationId",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerControlOutcome $outcome",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerControlState $state",
+                    "readonly bool $duplicate"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "static global(): Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope",
+                    "static profile(string $profile): Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope"
+                ],
+                "properties": [
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerControlState": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $desiredState, int $revision, DateTimeImmutable $updatedAt)"
+                ],
+                "properties": [
+                    "readonly DateTimeImmutable $updatedAt",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerControlScope $scope",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $desiredState",
+                    "readonly int $revision"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Paused = 'paused'",
+                    "Running = 'running'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerIteration": {
+                "kind": "enum",
+                "role": "application",
+                "final": true,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [
+                    "static cases(): array",
+                    "static from(string|int $value): static",
+                    "static tryFrom(string|int $value): ?static"
+                ],
+                "properties": [
+                    "readonly string $name",
+                    "readonly string $value"
+                ],
+                "constants": [],
+                "enum_cases": [
+                    "Failed = 'failed'",
+                    "Idle = 'idle'",
+                    "LostLease = 'lost_lease'",
+                    "Succeeded = 'succeeded'"
+                ]
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerProcessSystem": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "available(): bool",
+                    "currentPid(): int",
+                    "fork(): int",
+                    "host(): string",
+                    "installStopSignals(callable $stop): void",
+                    "monotonicTime(): float",
+                    "signal(int $pid, int $signal): void",
+                    "sleep(int $microseconds): void",
+                    "waitNoHang(int $pid): bool"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerProfile": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id, int $parallelism = 1, int $pollMicroseconds = 100000, int $heartbeatMicroseconds = 1000000, int $shutdownGraceSeconds = 10, int $forceKillGraceSeconds = 5, int $maxHandledAttempts = 0, int $maxRuntimeSeconds = 0, int $maxMemoryBytes = 0, bool $stopWhenEmpty = false)",
+                    "value(): string"
+                ],
+                "properties": [
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id",
+                    "readonly bool $stopWhenEmpty",
+                    "readonly int $forceKillGraceSeconds",
+                    "readonly int $heartbeatMicroseconds",
+                    "readonly int $maxHandledAttempts",
+                    "readonly int $maxMemoryBytes",
+                    "readonly int $maxRuntimeSeconds",
+                    "readonly int $parallelism",
+                    "readonly int $pollMicroseconds",
+                    "readonly int $shutdownGraceSeconds"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId": {
+                "kind": "interface",
+                "role": "spi",
+                "final": false,
+                "readonly": false,
+                "parent": null,
+                "interfaces": [
+                    "BackedEnum",
+                    "UnitEnum"
+                ],
+                "methods": [],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerProfiles": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(iterable $profiles)",
+                    "get(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id): Wolfcharaa\\MessageBus\\Worker\\WorkerProfile",
+                    "has(Wolfcharaa\\MessageBus\\Worker\\WorkerProfileId $id): bool",
+                    "references(): array"
+                ],
+                "properties": [],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerPruneReport": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(int $statuses, int $operations, bool $executed, bool $hasMore)"
+                ],
+                "properties": [
+                    "readonly bool $executed",
+                    "readonly bool $hasMore",
+                    "readonly int $operations",
+                    "readonly int $statuses"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerStatus": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(string $workerId, string $profile, int $pid, string $state, int $activeAttempts, DateTimeImmutable $startedAt, DateTimeImmutable $heartbeatAt, string $host = 'unknown', string $buildId = 'unknown', string $registryHash = '0000000000000000000000000000000000000000000000000000000000000000', int $capacity = 1, int $appliedGlobalRevision = 0, int $appliedProfileRevision = 0, ?DateTimeImmutable $stoppedAt = NULL, int $requiredGlobalRevision = 0, int $requiredProfileRevision = 0, Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $effectiveDesiredState = Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState::Running, bool $stale = false, bool $drained = false)",
+                    "activity(): string"
+                ],
+                "properties": [
+                    "readonly ?DateTimeImmutable $stoppedAt",
+                    "readonly DateTimeImmutable $heartbeatAt",
+                    "readonly DateTimeImmutable $startedAt",
+                    "readonly Wolfcharaa\\MessageBus\\Worker\\WorkerDesiredState $effectiveDesiredState",
+                    "readonly bool $drained",
+                    "readonly bool $stale",
+                    "readonly int $activeAttempts",
+                    "readonly int $appliedGlobalRevision",
+                    "readonly int $appliedProfileRevision",
+                    "readonly int $capacity",
+                    "readonly int $pid",
+                    "readonly int $requiredGlobalRevision",
+                    "readonly int $requiredProfileRevision",
+                    "readonly string $buildId",
+                    "readonly string $host",
+                    "readonly string $profile",
+                    "readonly string $registryHash",
+                    "readonly string $state",
+                    "readonly string $workerId"
+                ],
+                "constants": [],
+                "enum_cases": []
+            },
+            "Wolfcharaa\\MessageBus\\Worker\\WorkerStatusFilter": {
+                "kind": "class",
+                "role": "application",
+                "final": true,
+                "readonly": true,
+                "parent": null,
+                "interfaces": [],
+                "methods": [
+                    "__construct(?string $profile = NULL, ?string $instance = NULL, int $staleAfterSeconds = 30)"
+                ],
+                "properties": [
+                    "readonly ?string $instance",
+                    "readonly ?string $profile",
+                    "readonly int $staleAfterSeconds"
+                ],
+                "constants": [],
+                "enum_cases": []
+            }
+        }
+    },
+    "catalogs": {
+        "cli": {
+            "schema": 1,
+            "output_schema": 2,
+            "error": {
+                "fields": [
+                    "code",
+                    "type",
+                    "stage",
+                    "message",
+                    "exception_type",
+                    "subject"
+                ],
+                "codes": [
+                    "MBCLI001",
+                    "MBCLI002",
+                    "MBCLI003",
+                    "MBCLI004"
+                ]
+            },
+            "commands": {
+                "doctor": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ],
+                    "read_only": true
+                },
+                "delivery:cancel": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                },
+                "delivery:prune": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ],
+                    "dry_run_default": true
+                },
+                "delivery:recover": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                },
+                "delivery:replay": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        3
+                    ]
+                },
+                "delivery:status": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2,
+                        3
+                    ]
+                },
+                "idempotency:prune": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ],
+                    "dry_run_default": true
+                },
+                "registry:check": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                },
+                "registry:compile": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                },
+                "schema:validate": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        4
+                    ]
+                },
+                "worker:pause": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2,
+                        3
+                    ]
+                },
+                "worker:prune": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ],
+                    "dry_run_default": true
+                },
+                "worker:resume": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2,
+                        3
+                    ]
+                },
+                "worker:run": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                },
+                "worker:status": {
+                    "success": [
+                        0
+                    ],
+                    "failure": [
+                        2
+                    ]
+                }
+            }
+        },
+        "diagnostics": {
+            "schema": 1,
+            "codes": [
+                "MBR001",
+                "MBR002",
+                "MBR003",
+                "MBR004",
+                "MBR005",
+                "MBR006",
+                "MBR007",
+                "MBR008",
+                "MBR009",
+                "MBR010",
+                "MBR011",
+                "MBR012",
+                "MBR013",
+                "MBR014",
+                "MBR015",
+                "MBR016",
+                "MBR017",
+                "MBR018",
+                "MBR019",
+                "MBR020",
+                "MBR021",
+                "MBR022",
+                "MBR023",
+                "MBR024",
+                "MBR025",
+                "MBR026",
+                "MBR027",
+                "MBR028",
+                "MBR029",
+                "MBR030",
+                "MBC001",
+                "MBC002",
+                "MBC004",
+                "MBC005",
+                "MBC006",
+                "MBC007",
+                "MBC008",
+                "MBC009",
+                "MBC010",
+                "MBC011",
+                "MBC012",
+                "MBC013"
+            ],
+            "runtime_codes": [
+                "MBD001",
+                "MBD101",
+                "MBD102",
+                "MBD103",
+                "MBD104",
+                "MBD105",
+                "MBD106",
+                "MBD107",
+                "MBD108",
+                "MBD109",
+                "MBD110",
+                "MBD111"
+            ]
+        },
+        "runtime-events": {
+            "schema": 1,
+            "events": {
+                "attempt_failed": {
+                    "version": 1,
+                    "severity": "error",
+                    "required_fields": [
+                        "message_id",
+                        "delivery_id",
+                        "correlation_id",
+                        "attempt_id",
+                        "message_name",
+                        "target_id",
+                        "worker_id",
+                        "route",
+                        "profile",
+                        "attempt_number",
+                        "duration_us",
+                        "outcome",
+                        "failure_category",
+                        "failure_class",
+                        "error_fingerprint",
+                        "failure_code",
+                        "failure_stage",
+                        "failure_summary"
+                    ]
+                },
+                "attempt_started": {
+                    "version": 1,
+                    "severity": "debug",
+                    "required_fields": [
+                        "message_id",
+                        "delivery_id",
+                        "correlation_id",
+                        "attempt_id",
+                        "message_name",
+                        "target_id",
+                        "worker_id",
+                        "route",
+                        "profile",
+                        "attempt_number"
+                    ]
+                },
+                "attempt_succeeded": {
+                    "version": 1,
+                    "severity": "debug",
+                    "required_fields": [
+                        "message_id",
+                        "delivery_id",
+                        "correlation_id",
+                        "attempt_id",
+                        "message_name",
+                        "target_id",
+                        "worker_id",
+                        "route",
+                        "profile",
+                        "attempt_number",
+                        "duration_us",
+                        "outcome"
+                    ]
+                },
+                "delivery_accepted": {
+                    "version": 1,
+                    "severity": "debug",
+                    "required_fields": [
+                        "message_id",
+                        "delivery_id",
+                        "correlation_id",
+                        "message_name",
+                        "target_id",
+                        "route",
+                        "outcome"
+                    ]
+                },
+                "delivery_recovered": {
+                    "version": 1,
+                    "severity": "warning",
+                    "required_fields": [
+                        "delivery_id",
+                        "outcome"
+                    ]
+                },
+                "dispatch_completed": {
+                    "version": 1,
+                    "severity": "debug",
+                    "required_fields": [
+                        "message_id",
+                        "correlation_id",
+                        "message_name",
+                        "duration_us",
+                        "outcome"
+                    ]
+                },
+                "dispatch_failed": {
+                    "version": 1,
+                    "severity": "error",
+                    "required_fields": [
+                        "message_id",
+                        "correlation_id",
+                        "message_name",
+                        "duration_us",
+                        "outcome",
+                        "failure_class",
+                        "error_fingerprint",
+                        "failure_code",
+                        "failure_stage",
+                        "failure_summary"
+                    ]
+                },
+                "dispatch_started": {
+                    "version": 1,
+                    "severity": "debug",
+                    "required_fields": [
+                        "message_id",
+                        "correlation_id",
+                        "message_name"
+                    ]
+                }
+            }
+        },
+        "wire": {
+            "schema": 1,
+            "message_roles": [
+                "command",
+                "event",
+                "query",
+                "request"
+            ],
+            "delivery_states": [
+                "accepted",
+                "cancelled",
+                "failed",
+                "outcome_unknown",
+                "retry_wait",
+                "running",
+                "staged",
+                "succeeded"
+            ],
+            "failure_categories": [
+                "cancelled",
+                "classifier_error",
+                "incompatible",
+                "outcome_unknown",
+                "retryable",
+                "terminal"
+            ],
+            "payload_contract": {
+                "name_attribute": "Wolfcharaa\\MessageBus\\Attribute\\MessageName",
+                "version_attribute": "Wolfcharaa\\MessageBus\\Attribute\\Payload",
+                "minimum_version": 1
+            }
+        }
+    }
+}

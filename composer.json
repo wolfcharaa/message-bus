@@ -38,6 +38,7 @@
         "api:write": "@php tools/api-manifest.php --write",
         "api:check": "@php tools/api-manifest.php --check",
         "compatibility:check": "@php tools/compatibility-check.php",
+        "compatibility:stable": "@php tools/stable-compatibility-check.php --check",
         "docs:check": "@php tools/docs-check.php",
         "example:orchestration": "@php examples/orchestration/run.php",
         "example:durable": "@php examples/durable-postgres/run.php",

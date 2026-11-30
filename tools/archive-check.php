@@ -58,6 +58,7 @@ try {
         'bin/message-bus-worker',
         'resources/schema-manifest.json',
         'resources/public-api.json',
+        'resources/compatibility-baselines/7.0.json',
         'resources/skills/integrate-message-bus/SKILL.md',
         'resources/conformance/run-durable-backend.php',
         'resources/conformance/run-idempotency-boundary.php',

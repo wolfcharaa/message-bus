@@ -137,7 +137,12 @@ function symbol(ReflectionClass $reflection, string $role, string $documentation
     sort($constants);
 
     $cases = $reflection->isEnum()
-        ? array_map(static fn(UnitEnum $case): string => $case->name, $reflection->getMethod('cases')->invoke(null))
+        ? array_map(
+            static fn(UnitEnum $case): string => $case instanceof BackedEnum
+                ? $case->name . ' = ' . var_export($case->value, true)
+                : $case->name,
+            $reflection->getMethod('cases')->invoke(null),
+        )
         : [];
 
     $kind = match (true) {
@@ -262,7 +267,7 @@ function reference(array $manifest, string $locale): string
     $lines = [
         '---',
         'doc_id: reference.public-api',
-        'contract_revision: 1',
+        'contract_revision: 2',
         '---',
         '',
         '# ' . $title,

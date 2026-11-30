@@ -41,6 +41,7 @@ jobs:
       - run: composer rector:check
       - run: composer api:check
       - run: composer compatibility:check
+      - run: composer compatibility:stable
       - run: composer docs:check
       - run: composer examples:check
       - run: composer source:scan

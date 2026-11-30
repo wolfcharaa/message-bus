@@ -1,6 +1,6 @@
 ---
 doc_id: reference.public-api
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Public PHP API
@@ -200,11 +200,11 @@ Observable cancellation race outcome.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case CancelledBeforeStart`
-- `case RequestedRunning`
-- `case AlreadyRequested`
-- `case AlreadyTerminal`
-- `case NotFound`
+- `case CancelledBeforeStart = 'cancelled_before_start'`
+- `case RequestedRunning = 'requested_running'`
+- `case AlreadyRequested = 'already_requested'`
+- `case AlreadyTerminal = 'already_terminal'`
+- `case NotFound = 'not_found'`
 
 ### `Wolfcharaa\MessageBus\Delivery\CancellationReceipt`
 
@@ -269,14 +269,14 @@ Current backend-neutral lifecycle state of one target delivery.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Staged`
-- `case Accepted`
-- `case Running`
-- `case RetryWait`
-- `case Succeeded`
-- `case Failed`
-- `case Cancelled`
-- `case OutcomeUnknown`
+- `case Staged = 'staged'`
+- `case Accepted = 'accepted'`
+- `case Running = 'running'`
+- `case RetryWait = 'retry_wait'`
+- `case Succeeded = 'succeeded'`
+- `case Failed = 'failed'`
+- `case Cancelled = 'cancelled'`
+- `case OutcomeUnknown = 'outcome_unknown'`
 
 ### `Wolfcharaa\MessageBus\Delivery\DeliveryStatus`
 
@@ -293,12 +293,12 @@ Failure category controls retry without coupling handlers to a transport.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Retryable`
-- `case Terminal`
-- `case Incompatible`
-- `case ClassifierError`
-- `case Cancelled`
-- `case OutcomeUnknown`
+- `case Retryable = 'retryable'`
+- `case Terminal = 'terminal'`
+- `case Incompatible = 'incompatible'`
+- `case ClassifierError = 'classifier_error'`
+- `case Cancelled = 'cancelled'`
+- `case OutcomeUnknown = 'outcome_unknown'`
 
 ### `Wolfcharaa\MessageBus\Delivery\FailureClassification`
 
@@ -477,8 +477,8 @@ Atomic idempotency outcome.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Executed`
-- `case Replayed`
+- `case Executed = 'executed'`
+- `case Replayed = 'replayed'`
 
 ### `Wolfcharaa\MessageBus\Idempotency\IdempotencyResult`
 
@@ -595,18 +595,18 @@ Stable logical stage at which a runtime failure became observable.
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
 - `summary(): string`
-- `case Dispatch`
-- `case PayloadDecode`
-- `case TargetResolution`
-- `case ContextCreation`
-- `case HandlerResolution`
-- `case HandlerExecution`
-- `case Idempotency`
-- `case FailureClassification`
-- `case DeliverySettlement`
-- `case WorkerFork`
-- `case LeaseRecovery`
-- `case DeliveryAcceptance`
+- `case Dispatch = 'dispatch'`
+- `case PayloadDecode = 'payload_decode'`
+- `case TargetResolution = 'target_resolution'`
+- `case ContextCreation = 'context_creation'`
+- `case HandlerResolution = 'handler_resolution'`
+- `case HandlerExecution = 'handler_execution'`
+- `case Idempotency = 'idempotency'`
+- `case FailureClassification = 'failure_classification'`
+- `case DeliverySettlement = 'delivery_settlement'`
+- `case WorkerFork = 'worker_fork'`
+- `case LeaseRecovery = 'lease_recovery'`
+- `case DeliveryAcceptance = 'delivery_acceptance'`
 
 ### `Wolfcharaa\MessageBus\Observability\NullObserverFailureSink`
 
@@ -646,9 +646,9 @@ Recommended adapter-independent event severity.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Debug`
-- `case Warning`
-- `case Error`
+- `case Debug = 'debug'`
+- `case Warning = 'warning'`
+- `case Error = 'error'`
 
 ### `Wolfcharaa\MessageBus\Observability\RuntimeEventType`
 
@@ -660,14 +660,14 @@ Stable runtime fact category emitted by the package.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case DispatchStarted`
-- `case DispatchCompleted`
-- `case DispatchFailed`
-- `case DeliveryAccepted`
-- `case AttemptStarted`
-- `case AttemptSucceeded`
-- `case AttemptFailed`
-- `case DeliveryRecovered`
+- `case DispatchStarted = 'dispatch_started'`
+- `case DispatchCompleted = 'dispatch_completed'`
+- `case DispatchFailed = 'dispatch_failed'`
+- `case DeliveryAccepted = 'delivery_accepted'`
+- `case AttemptStarted = 'attempt_started'`
+- `case AttemptSucceeded = 'attempt_succeeded'`
+- `case AttemptFailed = 'attempt_failed'`
+- `case DeliveryRecovered = 'delivery_recovered'`
 
 ### `Wolfcharaa\MessageBus\Receipt\CommandReceipt`
 
@@ -691,10 +691,10 @@ Initial observable outcome of one subscription or Command target.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Completed`
-- `case Staged`
-- `case Accepted`
-- `case Failed`
+- `case Completed = 'completed'`
+- `case Staged = 'staged'`
+- `case Accepted = 'accepted'`
+- `case Failed = 'failed'`
 
 ### `Wolfcharaa\MessageBus\Receipt\PublicationReceipt`
 
@@ -755,9 +755,9 @@ Observable result of one idempotent pause/resume operation.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Applied`
-- `case AlreadyDesired`
-- `case RevisionConflict`
+- `case Applied = 'applied'`
+- `case AlreadyDesired = 'already_desired'`
+- `case RevisionConflict = 'revision_conflict'`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerControlReceipt`
 
@@ -789,8 +789,8 @@ Desired claim state for the global runtime or one named profile.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Running`
-- `case Paused`
+- `case Running = 'running'`
+- `case Paused = 'paused'`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerIteration`
 
@@ -800,10 +800,10 @@ Result of one bounded worker iteration.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Idle`
-- `case Succeeded`
-- `case Failed`
-- `case LostLease`
+- `case Idle = 'idle'`
+- `case Succeeded = 'succeeded'`
+- `case Failed = 'failed'`
+- `case LostLease = 'lost_lease'`
 
 ### `Wolfcharaa\MessageBus\Worker\WorkerProfile`
 
@@ -1365,8 +1365,8 @@ Severity of a stable compiler diagnostic.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Error`
-- `case Warning`
+- `case Error = 'error'`
+- `case Warning = 'warning'`
 
 ### `Wolfcharaa\MessageBus\Registry\ExplicitClassSource`
 
@@ -1392,10 +1392,10 @@ Message role derived exclusively from the message class marker.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case Query`
-- `case Request`
-- `case Command`
-- `case Event`
+- `case Query = 'query'`
+- `case Request = 'request'`
+- `case Command = 'command'`
+- `case Event = 'event'`
 
 ### `Wolfcharaa\MessageBus\Registry\RegistryArtifact`
 
@@ -1481,8 +1481,8 @@ Controls whether application bootstrap may rebuild a registry artifact.
 - `static cases(): array`
 - `static from(string|int $value): static`
 - `static tryFrom(string|int $value): ?static`
-- `case PrecompiledOnly`
-- `case WhenStale`
+- `case PrecompiledOnly = 'precompiled_only'`
+- `case WhenStale = 'when_stale'`
 
 ### `Wolfcharaa\MessageBus\Routing\RuntimeConfigurationRule`
 

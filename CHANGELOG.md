@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Froze the complete beta.9 public API and persisted/CLI identifiers as the
+  stable 7.0 compatibility baseline, including backed-enum values. CI now
+  rejects removals, signature changes, enum-value changes, and incompatible
+  catalog edits against that immutable baseline.
+
 ## 7.0.0-beta.9 — 2026-11-30
 
 - Replaced the non-inherited durable Composer-script instruction with the exact

@@ -858,11 +858,11 @@
             ],
             "constants": [],
             "enum_cases": [
-                "CancelledBeforeStart",
-                "RequestedRunning",
-                "AlreadyRequested",
-                "AlreadyTerminal",
-                "NotFound"
+                "CancelledBeforeStart = 'cancelled_before_start'",
+                "RequestedRunning = 'requested_running'",
+                "AlreadyRequested = 'already_requested'",
+                "AlreadyTerminal = 'already_terminal'",
+                "NotFound = 'not_found'"
             ]
         },
         {
@@ -1126,14 +1126,14 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Staged",
-                "Accepted",
-                "Running",
-                "RetryWait",
-                "Succeeded",
-                "Failed",
-                "Cancelled",
-                "OutcomeUnknown"
+                "Staged = 'staged'",
+                "Accepted = 'accepted'",
+                "Running = 'running'",
+                "RetryWait = 'retry_wait'",
+                "Succeeded = 'succeeded'",
+                "Failed = 'failed'",
+                "Cancelled = 'cancelled'",
+                "OutcomeUnknown = 'outcome_unknown'"
             ]
         },
         {
@@ -1212,12 +1212,12 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Retryable",
-                "Terminal",
-                "Incompatible",
-                "ClassifierError",
-                "Cancelled",
-                "OutcomeUnknown"
+                "Retryable = 'retryable'",
+                "Terminal = 'terminal'",
+                "Incompatible = 'incompatible'",
+                "ClassifierError = 'classifier_error'",
+                "Cancelled = 'cancelled'",
+                "OutcomeUnknown = 'outcome_unknown'"
             ]
         },
         {
@@ -1785,8 +1785,8 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Executed",
-                "Replayed"
+                "Executed = 'executed'",
+                "Replayed = 'replayed'"
             ]
         },
         {
@@ -2188,18 +2188,18 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Dispatch",
-                "PayloadDecode",
-                "TargetResolution",
-                "ContextCreation",
-                "HandlerResolution",
-                "HandlerExecution",
-                "Idempotency",
-                "FailureClassification",
-                "DeliverySettlement",
-                "WorkerFork",
-                "LeaseRecovery",
-                "DeliveryAcceptance"
+                "Dispatch = 'dispatch'",
+                "PayloadDecode = 'payload_decode'",
+                "TargetResolution = 'target_resolution'",
+                "ContextCreation = 'context_creation'",
+                "HandlerResolution = 'handler_resolution'",
+                "HandlerExecution = 'handler_execution'",
+                "Idempotency = 'idempotency'",
+                "FailureClassification = 'failure_classification'",
+                "DeliverySettlement = 'delivery_settlement'",
+                "WorkerFork = 'worker_fork'",
+                "LeaseRecovery = 'lease_recovery'",
+                "DeliveryAcceptance = 'delivery_acceptance'"
             ]
         },
         {
@@ -2375,9 +2375,9 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Debug",
-                "Warning",
-                "Error"
+                "Debug = 'debug'",
+                "Warning = 'warning'",
+                "Error = 'error'"
             ]
         },
         {
@@ -2405,14 +2405,14 @@
             ],
             "constants": [],
             "enum_cases": [
-                "DispatchStarted",
-                "DispatchCompleted",
-                "DispatchFailed",
-                "DeliveryAccepted",
-                "AttemptStarted",
-                "AttemptSucceeded",
-                "AttemptFailed",
-                "DeliveryRecovered"
+                "DispatchStarted = 'dispatch_started'",
+                "DispatchCompleted = 'dispatch_completed'",
+                "DispatchFailed = 'dispatch_failed'",
+                "DeliveryAccepted = 'delivery_accepted'",
+                "AttemptStarted = 'attempt_started'",
+                "AttemptSucceeded = 'attempt_succeeded'",
+                "AttemptFailed = 'attempt_failed'",
+                "DeliveryRecovered = 'delivery_recovered'"
             ]
         },
         {
@@ -2512,10 +2512,10 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Completed",
-                "Staged",
-                "Accepted",
-                "Failed"
+                "Completed = 'completed'",
+                "Staged = 'staged'",
+                "Accepted = 'accepted'",
+                "Failed = 'failed'"
             ]
         },
         {
@@ -2624,8 +2624,8 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Error",
-                "Warning"
+                "Error = 'error'",
+                "Warning = 'warning'"
             ]
         },
         {
@@ -2696,10 +2696,10 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Query",
-                "Request",
-                "Command",
-                "Event"
+                "Query = 'query'",
+                "Request = 'request'",
+                "Command = 'command'",
+                "Event = 'event'"
             ]
         },
         {
@@ -2964,8 +2964,8 @@
             ],
             "constants": [],
             "enum_cases": [
-                "PrecompiledOnly",
-                "WhenStale"
+                "PrecompiledOnly = 'precompiled_only'",
+                "WhenStale = 'when_stale'"
             ]
         },
         {
@@ -3372,9 +3372,9 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Applied",
-                "AlreadyDesired",
-                "RevisionConflict"
+                "Applied = 'applied'",
+                "AlreadyDesired = 'already_desired'",
+                "RevisionConflict = 'revision_conflict'"
             ]
         },
         {
@@ -3463,8 +3463,8 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Running",
-                "Paused"
+                "Running = 'running'",
+                "Paused = 'paused'"
             ]
         },
         {
@@ -3490,10 +3490,10 @@
             ],
             "constants": [],
             "enum_cases": [
-                "Idle",
-                "Succeeded",
-                "Failed",
-                "LostLease"
+                "Idle = 'idle'",
+                "Succeeded = 'succeeded'",
+                "Failed = 'failed'",
+                "LostLease = 'lost_lease'"
             ]
         },
         {
