@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Replaced the non-inherited durable Composer-script instruction with the exact
+  installed vendor example command, its PostgreSQL inputs, and observable JSON
+  result in both locales; the archive gate now replays that command and verifies
+  the complete durable outcome from a clean no-dev consumer.
+- Added a copyable PostgreSQL schema installation path in RU/EN with separate
+  deploy/runtime roles, host-owned `migrate()` sequencing, catalog validation,
+  minimum runtime grants, and an explicit no-DDL runtime boundary.
+
 ## 7.0.0-beta.8 — 2026-11-30
 
 - Expanded all six advanced SPI guides in RU/EN into complete choose,

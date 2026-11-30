@@ -103,6 +103,45 @@ try {
         }
     }
     assertLocalMarkdownLinks($extract, 'AGENTS.md', $agentGuide);
+    $durableExamplePath = 'vendor/romanfedorskij/message-bus/examples/durable-postgres/run.php';
+    foreach (['docs/en/getting-started/durable-postgres.md', 'docs/ru/getting-started/durable-postgres.md'] as $document) {
+        $contents = file_get_contents($extract . '/' . $document);
+        if (!is_string($contents)) {
+            throw new RuntimeException('Archive-installed durable guide cannot be read: ' . $document);
+        }
+        foreach ([
+            'MESSAGE_BUS_EXAMPLE_PGSQL_DSN',
+            'MESSAGE_BUS_EXAMPLE_PGSQL_USER',
+            'MESSAGE_BUS_EXAMPLE_PGSQL_PASSWORD',
+            'MESSAGE_BUS_EXAMPLE_PGSQL_SCHEMA',
+            'php ' . $durableExamplePath,
+            '"status": "succeeded"',
+            '"handler_calls": 1',
+        ] as $literal) {
+            if (!str_contains($contents, $literal)) {
+                throw new RuntimeException($document . ' is missing durable command literal: ' . $literal);
+            }
+        }
+    }
+    foreach (['docs/en/operations/postgres-installation.md', 'docs/ru/operations/postgres-installation.md'] as $document) {
+        $contents = file_get_contents($extract . '/' . $document);
+        if (!is_string($contents)) {
+            throw new RuntimeException('Archive-installed PostgreSQL installation guide cannot be read: ' . $document);
+        }
+        foreach ([
+            'app_message_bus_deploy',
+            'app_message_bus_runtime',
+            'new PostgresSchemaManager($pdo, $schema)',
+            '$manager->migrate();',
+            '$manager->validate();',
+            '$manager->validateCatalog();',
+            'schema:validate --format=json',
+        ] as $literal) {
+            if (!str_contains($contents, $literal)) {
+                throw new RuntimeException($document . ' is missing schema installation literal: ' . $literal);
+            }
+        }
+    }
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($extract, FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::SELF_FIRST,
@@ -184,7 +223,7 @@ try {
     $durableConsumer = 'requires disposable PostgreSQL';
     $durableDsn = getenv('MESSAGE_BUS_TEST_PGSQL_DSN');
     if (is_string($durableDsn) && $durableDsn !== '') {
-        $durable = $consumer . '/vendor/romanfedorskij/message-bus/examples/durable-postgres/run.php';
+        $durable = $consumer . '/' . $durableExamplePath;
         $durableOutput = output([PHP_BINARY, $durable], $consumer, [
             'MESSAGE_BUS_EXAMPLE_PGSQL_DSN' => $durableDsn,
             'MESSAGE_BUS_EXAMPLE_PGSQL_USER' => (string) getenv('MESSAGE_BUS_TEST_PGSQL_USER'),
@@ -192,7 +231,10 @@ try {
             'MESSAGE_BUS_EXAMPLE_PGSQL_SCHEMA' => 'message_bus_archive_consumer',
         ]);
         $durableResult = json_decode($durableOutput, true, 512, JSON_THROW_ON_ERROR);
-        if (!is_array($durableResult) || ($durableResult['status'] ?? null) !== 'succeeded'
+        if (!is_array($durableResult)
+            || ($durableResult['receipt'] ?? null) !== 'accepted'
+            || ($durableResult['worker'] ?? null) !== 'succeeded'
+            || ($durableResult['status'] ?? null) !== 'succeeded'
             || ($durableResult['handler_calls'] ?? null) !== 1) {
             throw new RuntimeException('Archive-installed durable PostgreSQL example failed.');
         }

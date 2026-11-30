@@ -1,6 +1,6 @@
 ---
 doc_id: getting-started.durable-postgres
-contract_revision: 3
+contract_revision: 4
 ---
 
 # Durable delivery в PostgreSQL
@@ -99,6 +99,31 @@ $iteration = $runtime->worker->runOnce(
   compatibility change: retained work надо завершить/мигрировать и artifact
   пересобрать.
 
-- Запустите `composer example:durable` на disposable PostgreSQL; in-memory backend не доказывает persistence.
+- Из корня host-проекта запустите установленный example на disposable
+  PostgreSQL; Composer не наследует scripts зависимостей:
+
+```bash
+MESSAGE_BUS_EXAMPLE_PGSQL_DSN='pgsql:host=127.0.0.1;port=5432;dbname=message_bus_example' \
+MESSAGE_BUS_EXAMPLE_PGSQL_USER='message_bus' \
+MESSAGE_BUS_EXAMPLE_PGSQL_PASSWORD='message_bus' \
+MESSAGE_BUS_EXAMPLE_PGSQL_SCHEMA='message_bus_example' \
+php vendor/romanfedorskij/message-bus/examples/durable-postgres/run.php
+```
+
+  Disposable role должен иметь право создавать schema и tables примера.
+  Наблюдаемый успешный результат:
+
+```json
+{
+    "receipt": "accepted",
+    "worker": "succeeded",
+    "status": "succeeded",
+    "handler_calls": 1
+}
+```
+
+  In-memory backend не доказывает persistence. Production-разделение ролей и
+  host-owned migration entry point описаны в разделе
+  [установки PostgreSQL schema](../operations/postgres-installation.md).
 
 Точные signatures перечислены в [публичном API](../reference/public-api.md); при конфликте source manifest является нормативным.
