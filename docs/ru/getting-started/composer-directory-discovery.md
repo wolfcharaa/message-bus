@@ -70,7 +70,7 @@ $source = new ComposerDirectoryClassSource(
 вместо поддержки application-local listener:
 
 ```bash
-composer require --dev romanfedorskij/class-discovery:^1.0.0-alpha.2
+composer require --dev romanfedorskij/class-discovery:^1.0
 ```
 
 ```php

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bb71b8246c5e1229665c7b1821c069a8",
+    "content-hash": "b26b5fb7ef83830fbaa58772978ac137",
     "packages": [
         {
             "name": "psr/clock",
@@ -2479,16 +2479,16 @@
         },
         {
             "name": "romanfedorskij/class-discovery",
-            "version": "v1.0.0-alpha.2",
+            "version": "v1.0.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/wolfcharaa/class-discovery.git",
-                "reference": "e6fa634caeb24263fc5815fc8d5975205c527907"
+                "reference": "63ed2428475e710401a41236670c2f34138e55f1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/wolfcharaa/class-discovery/zipball/e6fa634caeb24263fc5815fc8d5975205c527907",
-                "reference": "e6fa634caeb24263fc5815fc8d5975205c527907",
+                "url": "https://api.github.com/repos/wolfcharaa/class-discovery/zipball/63ed2428475e710401a41236670c2f34138e55f1",
+                "reference": "63ed2428475e710401a41236670c2f34138e55f1",
                 "shasum": ""
             },
             "require": {
@@ -2534,9 +2534,9 @@
             "description": "Composer-aware PHP class discovery with typed listener targets and deterministic dispatch",
             "support": {
                 "issues": "https://github.com/wolfcharaa/class-discovery/issues",
-                "source": "https://github.com/wolfcharaa/class-discovery/tree/v1.0.0-alpha.2"
+                "source": "https://github.com/wolfcharaa/class-discovery/tree/v1.0.0"
             },
-            "time": "2026-12-01T17:35:31+00:00"
+            "time": "2026-12-01T20:01:12+00:00"
         },
         {
             "name": "sebastian/cli-parser",
@@ -5007,9 +5007,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "romanfedorskij/class-discovery": 15
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
@@ -5020,5 +5018,5 @@
     "platform-overrides": {
         "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 7.1.0 — 2026-12-01
+
+- Promoted the tested `7.1.0-alpha.1` Class Discovery bridge to a stable minor
+  release without public API changes. Development and integration tooling now
+  consume the stable `romanfedorskij/class-discovery:^1.0` contract.
+
 ## 7.1.0-alpha.1 — 2026-12-01
 
 - Added the optional `ClassDiscoveryRegistrySource` bridge for
