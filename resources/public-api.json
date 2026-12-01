@@ -338,6 +338,29 @@
             "enum_cases": []
         },
         {
+            "name": "Wolfcharaa\\MessageBus\\Bridge\\ClassDiscovery\\ClassDiscoveryRegistrySource",
+            "kind": "class",
+            "role": "tooling",
+            "summary": "Adapts an explicit Class Discovery source to MessageBus registry compilation.",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [
+                "Wolfcharaa\\MessageBus\\Registry\\RefreshableRegistryClassDiscoverySource",
+                "Wolfcharaa\\MessageBus\\Registry\\RegistryClassSource",
+                "Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoverySource"
+            ],
+            "methods": [
+                "__construct(Wolfcharaa\\ClassDiscovery\\DescribedDiscoverySource $source)",
+                "classes(): iterable",
+                "discover(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResult",
+                "resources(): Wolfcharaa\\MessageBus\\Registry\\RegistryClassDiscoveryResources"
+            ],
+            "properties": [],
+            "constants": [],
+            "enum_cases": []
+        },
+        {
             "name": "Wolfcharaa\\MessageBus\\Codec\\EncodedPayload",
             "kind": "class",
             "role": "application",
@@ -1324,7 +1347,8 @@
             "interfaces": [],
             "methods": [
                 "__construct(Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticOwner $owner, string $cause, string $remediation, string $verification, string $retryGuidance)",
-                "normalized(): array"
+                "normalized(): array",
+                "translation(string $code): Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticMessage"
             ],
             "properties": [
                 "readonly Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticOwner $owner",
@@ -1334,6 +1358,27 @@
                 "readonly string $verification"
             ],
             "constants": [],
+            "enum_cases": []
+        },
+        {
+            "name": "Wolfcharaa\\MessageBus\\Diagnostics\\DiagnosticMessage",
+            "kind": "class",
+            "role": "application",
+            "summary": "Deferred framework-neutral diagnostic text for a presentation translator.",
+            "final": true,
+            "readonly": true,
+            "parent": null,
+            "interfaces": [],
+            "methods": [
+                "__construct(string $id, string $fallback)"
+            ],
+            "properties": [
+                "readonly string $fallback",
+                "readonly string $id"
+            ],
+            "constants": [
+                "TRANSLATION_DOMAIN"
+            ],
             "enum_cases": []
         },
         {

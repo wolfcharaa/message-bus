@@ -1,5 +1,18 @@
 # Changelog
 
+## 7.1.0-alpha.1 — 2026-12-01
+
+- Added the optional `ClassDiscoveryRegistrySource` bridge for
+  `romanfedorskij/class-discovery:^1.0.0-alpha.2`. It selects Message implementations
+  and effective `#[Handler]` methods, exposes lightweight source descriptions
+  to the existing `WhenStale` artifact policy, and reports safe `MBR031`
+  diagnostics while preserving the original discovery failure as `previous`.
+- Added framework-neutral deferred diagnostic messages and packaged English
+  and Russian catalogs for all 59 stable `MBR`, `MBC`, `MBD`, and `MBCLI`
+  codes. Translation is explicitly presentation-only: canonical machine,
+  persisted, event, fingerprint, and protected-cause contracts remain
+  unchanged. Paired guides document Symfony and Spiral integration.
+
 ## 7.0.1 — 2026-12-01
 
 - Made every library diagnostic actionable at the point of failure: registry,

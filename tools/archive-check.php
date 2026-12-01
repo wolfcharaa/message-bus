@@ -59,7 +59,11 @@ try {
         'resources/schema-manifest.json',
         'resources/public-api.json',
         'resources/compatibility-baselines/7.0.json',
+        'resources/translations/message_bus.en.php',
+        'resources/translations/message_bus.ru.php',
         'resources/skills/integrate-message-bus/SKILL.md',
+        'docs/en/guides/localizing-diagnostics.md',
+        'docs/ru/guides/localizing-diagnostics.md',
         'resources/conformance/run-durable-backend.php',
         'resources/conformance/run-idempotency-boundary.php',
     ] as $required) {
@@ -96,6 +100,7 @@ try {
         'docs/ru/README.md',
         'docs/en/reference/public-api.md',
         'docs/en/reference/diagnostics.md',
+        'docs/en/guides/localizing-diagnostics.md',
         'docs/en/operations/doctor.md',
         'docs/en/migration/v6-to-v7.md',
     ] as $agentRoute) {

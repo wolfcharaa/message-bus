@@ -1,6 +1,6 @@
 ---
 doc_id: guides.diagnostic-examples
-contract_revision: 2
+contract_revision: 3
 ---
 
 # Diagnostic correction examples
@@ -9,7 +9,7 @@ contract_revision: 2
 
 This page shows incorrect PHP/configuration/command input, the direct
 correction, its wiring location, and a verification step for every one of the
-58 stable MessageBus codes. Each example names its lifecycle phase: declaration,
+59 stable MessageBus codes. Each example names its lifecycle phase: declaration,
 build, application composition root, runtime, or operator flow. Fragments
 labelled as composition use application-owned names (`$pdo`, `$container`, enum
 cases) but lead to a real public library constructor or factory.
@@ -515,6 +515,22 @@ $container->set(AuditMiddleware::class, new AuditMiddleware($audit));
 ```
 
 - Verify: resolve the middleware through the production container and rebuild the registry.
+
+### `MBR031` — Class Discovery bridge failed
+
+- Change location: the registry build composition and its explicit Class Discovery source.
+
+```diff
+ use Wolfcharaa\ClassDiscovery\ComposerJsonSource;
+ use Wolfcharaa\MessageBus\Bridge\ClassDiscovery\ClassDiscoveryRegistrySource;
+
+ $source = new ClassDiscoveryRegistrySource(new ComposerJsonSource(
+-    '/wrong/application/composer.json',
++    __DIR__ . '/composer.json',
+ ));
+```
+
+- Verify: compile the registry and run `registry:check`; if it still fails, inspect the protected `DiscoveryFailed` in `getPrevious()` without exposing its nested message.
 
 ## Runtime composition (`MBC`)
 

@@ -337,6 +337,14 @@ Safe actionable meaning attached to a stable MessageBus diagnostic code.
 - Kind: `class`
 - `__construct(Wolfcharaa\MessageBus\Diagnostics\DiagnosticOwner $owner, string $cause, string $remediation, string $verification, string $retryGuidance)`
 - `normalized(): array`
+- `translation(string $code): Wolfcharaa\MessageBus\Diagnostics\DiagnosticMessage`
+
+### `Wolfcharaa\MessageBus\Diagnostics\DiagnosticMessage`
+
+Deferred framework-neutral diagnostic text for a presentation translator.
+
+- Kind: `class`
+- `__construct(string $id, string $fallback)`
 
 ### `Wolfcharaa\MessageBus\Diagnostics\DiagnosticOwner`
 
@@ -1350,6 +1358,16 @@ Ordered resource reset followed by fresh child runtime construction.
 - `createAfterFork(): Wolfcharaa\MessageBus\Worker\DeliveryWorkerRuntime`
 
 ## Tooling
+
+### `Wolfcharaa\MessageBus\Bridge\ClassDiscovery\ClassDiscoveryRegistrySource`
+
+Adapts an explicit Class Discovery source to MessageBus registry compilation.
+
+- Kind: `class`
+- `__construct(Wolfcharaa\ClassDiscovery\DescribedDiscoverySource $source)`
+- `classes(): iterable`
+- `discover(): Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResult`
+- `resources(): Wolfcharaa\MessageBus\Registry\RegistryClassDiscoveryResources`
 
 ### `Wolfcharaa\MessageBus\Registry\CompiledRegistry`
 

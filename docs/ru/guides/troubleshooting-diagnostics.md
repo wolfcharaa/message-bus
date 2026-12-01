@@ -1,14 +1,14 @@
 ---
 doc_id: guides.troubleshooting-diagnostics
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Разбор и устранение диагностик
 
 <a href="../../en/guides/troubleshooting-diagnostics.md">English version</a>
 
-Это руководство задаёт порядок действий для всех 58 стабильных кодов MessageBus:
-30 `MBR`, 12 `MBC`, 12 `MBD` и 4 `MBCLI`. `MBR028` является предупреждением,
+Это руководство задаёт порядок действий для всех 59 стабильных кодов MessageBus:
+31 `MBR`, 12 `MBC`, 12 `MBD` и 4 `MBCLI`. `MBR028` является предупреждением,
 остальные коды описывают failure. Точный контракт полей каждого кода находится
 в [справочнике диагностик](../reference/diagnostics.md); здесь описаны вероятная
 причина, первичный владелец исправления, безопасное действие и проверка результата.
@@ -124,6 +124,7 @@ error` и framework console error, это не три попытки MessageBus.
 | `MBR028` | Интегратор / build: bounded scan не нашёл eligible declarations; это warning. | Проверьте roots, namespace prefixes и excludes. При намеренно пустом registry зафиксируйте warning как ожидаемый, иначе не продолжайте release. |
 | `MBR029` | Разработчик: Query/Request/Event использует Command-only `bindingId`. | Удалите `bindingId`; Event identity задаётся через `subscriptionId`. |
 | `MBR030` | Разработчик / интегратор: handler-local middleware отсутствует, не autoloadable, не реализует `HandlerMiddleware` либо не зарегистрирован в DI. | Исправьте class из `actual`, реализуйте contract, зарегистрируйте service в handler scope и перестройте registry. |
+| `MBR031` | Build/release: опциональный bridge Class Discovery не смог получить кандидатов registry. | Исправьте explicit source из `symbol`, изучите защищённую цепочку `previous`, затем пересоберите registry и запустите `registry:check`. |
 
 Для классов вне Composer boundary сначала выполните:
 

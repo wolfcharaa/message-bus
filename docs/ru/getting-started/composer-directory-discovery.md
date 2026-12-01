@@ -1,6 +1,6 @@
 ---
 doc_id: getting-started.composer-directory-discovery
-contract_revision: 2
+contract_revision: 3
 ---
 
 # Автопоиск handlers через Composer
@@ -63,6 +63,37 @@ $source = new ComposerDirectoryClassSource(
 результат. Вложенные symlink-каталоги не обходятся. Явно переданный symlink-root
 разрешается через `realpath`, поэтому его граница остаётся известной.
 
+## Вариант 3: общий source Class Discovery
+
+Если приложение уже использует `romanfedorskij/class-discovery`, установите его
+в окружение компиляции registry и адаптируйте один explicit described source
+вместо поддержки application-local listener:
+
+```bash
+composer require --dev romanfedorskij/class-discovery:^1.0.0-alpha.2
+```
+
+```php
+use Wolfcharaa\ClassDiscovery\ComposerJsonSource;
+use Wolfcharaa\MessageBus\Bridge\ClassDiscovery\ClassDiscoveryRegistrySource;
+
+$source = new ClassDiscoveryRegistrySource(
+    new ComposerJsonSource(__DIR__ . '/composer.json'),
+);
+```
+
+Адаптер выбирает классы, реализующие `Message`, и классы с effective-методами
+`#[Handler]`. Класс, совпавший по обоим условиям, возвращается один раз. Метод
+`resources()` вызывает только `DescribedDiscoverySource::describe()`: он не
+каталогизирует, не загружает и не рефлексирует application classes. Полный
+discovery запускается только тогда, когда artifact policy MessageBus запросила
+пересборку.
+
+MessageBus по-прежнему владеет compiled registry, валидацией, lock и атомарной
+публикацией artifact. Class Discovery не владеет ни этим artifact, ни решением
+о freshness. Ошибка Class Discovery становится `MBR031`, а исходный
+`DiscoveryFailed` и его защищённая причина остаются в цепочке `previous`.
+
 ## Build и production startup
 
 ```php
@@ -119,6 +150,14 @@ artifact молча не возвращается. Проверки не вып�
 `PrecompiledOnly` не принимает source — это проверяемая гарантия отсутствия
 production scan. Каталог artifact должен существовать и быть writable только
 для build/dev refresh; production loader требует чтение готового файла.
+
+`WhenStale` всё равно читает и хеширует описанные PHP resources на каждом
+bootstrap. В request-per-process dev окружении большого проекта при измеримой
+цене этой проверки лучше использовать явную compile/watch-команду, а HTTP
+запускать через `PrecompiledOnly`. Решение остаётся за host: автоматический
+refresh удобнее, явная пересборка даёт минимальную задержку запроса. Stage и
+production всегда должны получать собранный artifact и использовать
+`PrecompiledOnly`.
 
 ## Что проверяется
 

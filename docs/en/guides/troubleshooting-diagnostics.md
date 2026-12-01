@@ -1,13 +1,13 @@
 ---
 doc_id: guides.troubleshooting-diagnostics
-contract_revision: 5
+contract_revision: 6
 ---
 
 # Diagnose and resolve failures
 
 <a href="../../ru/guides/troubleshooting-diagnostics.md">Русская версия</a>
 
-This guide owns the response sequence for all 58 stable MessageBus codes: 30
+This guide owns the response sequence for all 59 stable MessageBus codes: 31
 `MBR`, 12 `MBC`, 12 `MBD`, and 4 `MBCLI`. `MBR028` is a warning; the other codes
 describe failures. The exact field contract for each code lives in the
 [diagnostics reference](../reference/diagnostics.md); this guide explains the
@@ -126,6 +126,7 @@ attribute, signature, or autoload error that prevented a binding from compiling.
 | `MBR028` | Integrator / build: the bounded scan found no eligible declaration; this is a warning. | Check roots, namespace prefixes, and exclusions. Record it as expected only for an intentionally empty registry; otherwise stop the release. |
 | `MBR029` | Developer: Query/Request/Event uses the Command-only `bindingId`. | Remove `bindingId`; Event identity belongs in `subscriptionId`. |
 | `MBR030` | Developer / integrator: handler-local middleware is missing, not autoloadable, does not implement `HandlerMiddleware`, or is absent from DI. | Correct the class in `actual`, implement the contract, register it in handler scope, and rebuild the registry. |
+| `MBR031` | Build/release: the optional Class Discovery bridge could not produce registry candidates. | Correct the explicit source named by `symbol`, inspect the protected `previous` chain, then rebuild and run `registry:check`. |
 
 For classes outside the Composer boundary, start with:
 

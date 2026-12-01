@@ -87,6 +87,10 @@ Choose the registry source explicitly:
   `composer/class-map-generator:^1.8` as a build/development dependency, and use
   `ComposerDirectoryClassSource::fromComposerJson()` with the host's explicit
   root composer.json path;
+- when the host already owns an explicit
+  `romanfedorskij/class-discovery` `DescribedDiscoverySource`, wrap it in
+  `ClassDiscoveryRegistrySource`; keep MessageBus as the owner of its artifact,
+  refresh policy, locking, and validation;
 - do not turn `autoload-dev`, `files`, vendor trees, or cwd inference into
   discovery roots.
 
@@ -95,6 +99,9 @@ Compile the artifact before a runtime `composer install --no-dev`. Use
 refreshable source. Use `PrecompiledOnly` in production with no source. Do not
 add a dispatch-time scan, a worker file watcher, or a stale-artifact fallback;
 restart long-running workers through the host's normal mechanism.
+For request-per-process development, measure the resource-hashing cost of
+`WhenStale`; use an explicit compile/watch workflow plus `PrecompiledOnly` in
+HTTP when lower request latency matters more than automatic refresh.
 
 For durable PostgreSQL, additionally read
 `docs/en/getting-started/durable-postgres.md` and the database/worker operations
@@ -200,6 +207,12 @@ Use the diagnostics reference installed with the exact package release:
 `docs/ru/` pair. Preserve the original throwable and its `previous` chain; the
 safe descriptor is an index for correlation, not a replacement for the real
 DI, handler, codec, classifier, or backend exception.
+
+When the host must render a localized human headline, follow the installed
+`docs/en/guides/localizing-diagnostics.md` or `docs/ru/` pair. Translate the
+stable code through the `message_bus` domain only at the presentation boundary;
+do not localize persisted JSON, runtime-event identities, fingerprints, or
+branching logic.
 
 Route the investigation by prefix:
 

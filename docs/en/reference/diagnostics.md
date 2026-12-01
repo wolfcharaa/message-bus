@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 13
+contract_revision: 14
 ---
 
 # Diagnostics reference
@@ -13,6 +13,9 @@ For the safe response sequence rather than code lookup alone, start with the
 [diagnostic troubleshooting guide](../guides/troubleshooting-diagnostics.md).
 The incorrect and corrected fragment for every code is in the
 [diagnostic examples catalog](../guides/diagnostic-examples.md).
+To render a safe human headline in English, Russian, or a host-owned locale,
+use the [diagnostic localization guide](../guides/localizing-diagnostics.md).
+The code remains the translation ID and automation contract.
 
 ## Reading a diagnostic
 
@@ -83,6 +86,7 @@ A private static handler in human-readable CLI output, for example, produces:
 | `MBR028` | The scan completed without any eligible declaration; this is a `warning` and `actual` reports the exact zero result. | Check roots, namespace prefixes, and exclusions. If an empty registry is intended, log the warning without failing. |
 | `MBR029` | A Query, Request, or Event handler declares the Command-only `bindingId`; `symbol` names the exact handler method. | Remove `bindingId`. Use it only on a Command handler; Event handlers keep their identity in `subscriptionId`. |
 | `MBR030` | A class in `#[Handler(middleware: [...])]` is missing, not autoloadable, or does not implement `HandlerMiddleware`; `symbol` names the exact handler method and `actual` identifies the list index and value. | Correct the class reference, implement `HandlerMiddleware`, register it in the same DI scope as handlers, then rebuild the registry artifact. |
+| `MBR031` | The optional Class Discovery adapter failed before it could provide MessageBus registry candidates; `actual` contains only the safe Class Discovery code and phase. | Correct the explicit source, inspect the protected `previous` chain for operational detail, then rebuild and verify the registry artifact. |
 
 ## Runtime configuration (`MBC`)
 

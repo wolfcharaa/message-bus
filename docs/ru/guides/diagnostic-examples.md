@@ -1,6 +1,6 @@
 ---
 doc_id: guides.diagnostic-examples
-contract_revision: 2
+contract_revision: 3
 ---
 
 # Примеры исправления диагностик
@@ -8,7 +8,7 @@ contract_revision: 2
 <a href="../../en/guides/diagnostic-examples.md">English version</a>
 
 Эта страница показывает неправильный PHP/config/command, прямое исправление,
-место wiring и проверку для каждого из 58 стабильных кодов MessageBus. Каждый
+место wiring и проверку для каждого из 59 стабильных кодов MessageBus. Каждый
 пример называет lifecycle-этап: declaration, build, application composition
 root, runtime либо operator flow. Фрагменты, помеченные как часть composition,
 используют application-owned имена (`$pdo`, `$container`, enum cases), но ведут
@@ -516,6 +516,22 @@ $container->set(AuditMiddleware::class, new AuditMiddleware($audit));
 ```
 
 - Проверка: resolve middleware через production container и пересоберите registry.
+
+### `MBR031` — ошибка bridge Class Discovery
+
+- Где исправлять: build composition registry и её explicit source Class Discovery.
+
+```diff
+ use Wolfcharaa\ClassDiscovery\ComposerJsonSource;
+ use Wolfcharaa\MessageBus\Bridge\ClassDiscovery\ClassDiscoveryRegistrySource;
+
+ $source = new ClassDiscoveryRegistrySource(new ComposerJsonSource(
+-    '/wrong/application/composer.json',
++    __DIR__ . '/composer.json',
+ ));
+```
+
+- Проверка: скомпилируйте registry и запустите `registry:check`; при повторной ошибке изучите защищённый `DiscoveryFailed` через `getPrevious()`, не выводя его вложенное сообщение наружу.
 
 ## Runtime composition (`MBC`)
 

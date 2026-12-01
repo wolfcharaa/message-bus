@@ -28,6 +28,7 @@ host composition or prepare a patch in the upstream MessageBus repository.
 | Add global, policy, or handler middleware | [Handler middleware guide](docs/en/guides/handler-middleware.md) |
 | Configure retry classification | [Failure classification guide](docs/en/guides/failure-classification.md) |
 | Diagnose a failure | [Troubleshooting flow](docs/en/guides/troubleshooting-diagnostics.md), then the [diagnostic code reference](docs/en/reference/diagnostics.md) |
+| Localize diagnostic text | [Diagnostic localization guide](docs/en/guides/localizing-diagnostics.md) |
 | Validate a deployment | [Doctor preflight](docs/en/operations/doctor.md) |
 | Migrate from v6 | [v6 to v7 migration guide](docs/en/migration/v6-to-v7.md) |
 

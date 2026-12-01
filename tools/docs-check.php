@@ -113,6 +113,26 @@ $diagnosticCodes = array_merge(
     $diagnosticCatalog['runtime_codes'] ?? [],
     $cliCatalog['error']['codes'] ?? [],
 );
+$translationCatalogs = [];
+foreach (['en', 'ru'] as $locale) {
+    $translationPath = $root . '/resources/translations/message_bus.' . $locale . '.php';
+    $translations = require $translationPath;
+    if (!is_array($translations) || array_is_list($translations)) {
+        throw new RuntimeException($translationPath . ' must return a keyed message catalog.');
+    }
+    if (array_keys($translations) !== $diagnosticCodes) {
+        throw new RuntimeException($locale . ' diagnostic translation IDs differ from compatibility catalogs.');
+    }
+    foreach ($translations as $code => $message) {
+        if (!is_string($code) || !is_string($message) || trim($message) === '') {
+            throw new RuntimeException($locale . ' diagnostic translation contains an invalid entry.');
+        }
+    }
+    $translationCatalogs[$locale] = $translations;
+}
+if (array_keys($translationCatalogs['en']) !== array_keys($translationCatalogs['ru'])) {
+    throw new RuntimeException('EN/RU diagnostic translation catalogs differ.');
+}
 foreach (['ru' => ['Где исправлять:', 'Проверка:'], 'en' => ['Change location:', 'Verify:']] as $locale => $markers) {
     $examplePath = $root . '/docs/' . $locale . '/guides/diagnostic-examples.md';
     $examples = file_get_contents($examplePath);
@@ -154,6 +174,7 @@ foreach ([
     'docs/ru/README.md',
     'docs/en/reference/public-api.md',
     'docs/en/reference/diagnostics.md',
+    'docs/en/guides/localizing-diagnostics.md',
     'docs/en/operations/doctor.md',
     'docs/en/migration/v6-to-v7.md',
 ] as $agentRoute) {
@@ -173,7 +194,11 @@ foreach ($entrypoints as $readme => $index) {
     }
 }
 
-fwrite(STDOUT, sprintf("Documentation parity and links are valid (%d paired documents).\n", count($inventories['ru'])));
+fwrite(STDOUT, sprintf(
+    "Documentation parity and links are valid (%d paired documents, %d translated diagnostics).\n",
+    count($inventories['ru']),
+    count($translationCatalogs['en']),
+));
 
 /** @return array<string, true> */
 function headingAnchors(string $contents): array

@@ -1,6 +1,6 @@
 ---
 doc_id: reference.diagnostics
-contract_revision: 13
+contract_revision: 14
 ---
 
 # Справочник диагностик
@@ -13,6 +13,10 @@ contract_revision: 13
 начните с [руководства по разбору диагностик](../guides/troubleshooting-diagnostics.md).
 Неправильный и исправленный фрагмент для каждого кода находится в
 [каталоге примеров](../guides/diagnostic-examples.md).
+Для безопасного человекочитаемого заголовка на русском, английском или другой
+локали host-приложения используйте
+[руководство по локализации](../guides/localizing-diagnostics.md). Код остаётся
+translation ID и контрактом автоматизации.
 
 ## Как читать диагностику
 
@@ -83,6 +87,7 @@ contract_revision: 13
 | `MBR028` | Scan завершён без единого eligible declaration; это `warning`, `actual` равно точному нулевому результату. | Проверьте roots, namespace prefixes и excludes; если пустой registry ожидаем, warning можно логировать без отказа. |
 | `MBR029` | Handler роли Query, Request или Event объявляет предназначенный только для Command `bindingId`; `symbol` указывает точный метод handler. | Удалите `bindingId`. Используйте его только у Command handler; Event сохраняет идентичность в `subscriptionId`. |
 | `MBR030` | Класс в `#[Handler(middleware: [...])]` отсутствует, не загружается или не реализует `HandlerMiddleware`; `symbol` указывает точный метод handler, а `actual` — индекс и значение элемента списка. | Исправьте class reference, реализуйте `HandlerMiddleware`, зарегистрируйте его в том же DI scope, что и handlers, затем пересоберите registry artifact. |
+| `MBR031` | Опциональный адаптер Class Discovery завершился ошибкой до получения кандидатов реестра MessageBus; `actual` содержит только безопасные code и phase Class Discovery. | Исправьте explicit source, изучите защищённую цепочку `previous`, затем пересоберите и проверьте registry artifact. |
 
 ## Runtime-конфигурация (`MBC`)
 

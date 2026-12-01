@@ -22,6 +22,34 @@ enum DiagnosticOwner: string
 }
 
 /**
+ * Deferred framework-neutral diagnostic text for a presentation translator.
+ *
+ * The stable diagnostic code is the message ID in the `message_bus` domain.
+ * `$fallback` is safe canonical English text used when no translator or catalog
+ * entry is available. Machine-readable diagnostic fields remain unchanged.
+ *
+ * @api application
+ */
+final readonly class DiagnosticMessage
+{
+    public const string TRANSLATION_DOMAIN = 'message_bus';
+
+    public function __construct(
+        public string $id,
+        public string $fallback,
+    ) {
+        if (preg_match('/^[A-Z][A-Z0-9._-]{2,31}$/D', $this->id) !== 1) {
+            throw new \InvalidArgumentException(
+                'Diagnostic translation ID must match [A-Z][A-Z0-9._-]{2,31}.',
+            );
+        }
+        if ($this->fallback === '') {
+            throw new \InvalidArgumentException('Diagnostic translation fallback must not be empty.');
+        }
+    }
+}
+
+/**
  * Safe actionable meaning attached to a stable MessageBus diagnostic code.
  *
  * Advice never contains payloads, credentials, arbitrary exception messages,
@@ -49,6 +77,12 @@ final readonly class DiagnosticAdvice
                 throw new \InvalidArgumentException('Diagnostic advice field ' . $field . ' must not be empty.');
             }
         }
+    }
+
+    /** Creates the deferred localized headline for this diagnostic code. */
+    public function translation(string $code): DiagnosticMessage
+    {
+        return new DiagnosticMessage($code, $this->cause);
     }
 
     /**

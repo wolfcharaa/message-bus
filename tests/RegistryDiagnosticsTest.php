@@ -107,6 +107,7 @@ final class RegistryDiagnosticsTest extends TestCase
             $registryCodes[] = $case[0];
         }
         array_push($registryCodes, ...ComposerDirectoryClassSourceTest::diagnosticCodes());
+        array_push($registryCodes, ...ClassDiscoveryRegistrySourceTest::diagnosticCodes());
         foreach (self::provideEveryRuntimeConfigurationDiagnosticNamesTargetExpectedAndActualConfigurationCases() as $case) {
             $registryCodes[] = $case[0];
         }

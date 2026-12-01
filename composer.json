@@ -67,6 +67,7 @@
         "psr/container": "^1.1 || ^2.0",
         "psr/log": "^1.0 || ^2.0 || ^3.0",
         "rector/rector": "^2.7",
+        "romanfedorskij/class-discovery": "^1.0.0-alpha.2",
         "symfony/console": "^6.4 || ^7.0"
     },
     "suggest": {
@@ -77,7 +78,9 @@
         "llm/skills": "Synchronizes the bundled MessageBus integration skill into consumer projects.",
         "psr/container": "Enables the optional PSR-11 handler resolver adapter.",
         "psr/log": "Required only by the optional PSR-3 runtime observer.",
-        "symfony/console": "Required only by optional operator commands."
+        "romanfedorskij/class-discovery": "Enables the optional shared Class Discovery registry source adapter.",
+        "symfony/console": "Required only by optional operator commands.",
+        "symfony/translation": "Loads the optional English and Russian diagnostic catalogs at the host presentation boundary."
     },
     "config": {
         "allow-plugins": {

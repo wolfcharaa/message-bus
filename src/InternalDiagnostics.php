@@ -70,6 +70,7 @@ final class DiagnosticAdviceCatalog
             'MBR028' => [DiagnosticOwner::HostIntegrator, 'The bounded discovery scan found no eligible production declarations.', 'Correct roots, namespace prefixes, or exclusions; accept the warning only for an intentionally empty registry.'],
             'MBR029' => [DiagnosticOwner::ApplicationDeveloper, 'A Query, Request, or Event handler declares the Command-only bindingId.', 'Remove bindingId; Event handler identity belongs in subscriptionId.'],
             'MBR030' => [DiagnosticOwner::HostIntegrator, 'Handler-local middleware is missing, unloadable, has the wrong contract, or is unavailable in the handler DI scope.', 'Reference a loadable HandlerMiddleware implementation, register it in handler scope, and rebuild the registry.'],
+            'MBR031' => [DiagnosticOwner::BuildRelease, 'Class Discovery could not produce the MessageBus registry candidate set.', 'Correct the explicit Class Discovery source or listener failure, inspect the protected previous cause, and rebuild the registry.'],
             default => throw new \LogicException('No registry diagnostic advice is registered for ' . $code . '.'),
         };
 

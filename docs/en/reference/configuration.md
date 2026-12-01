@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 7
+contract_revision: 8
 ---
 
 # Configuration reference
@@ -32,6 +32,11 @@ The library reads no environment variables. The host explicitly composes registr
   only root production `psr-4`, `classmap`, and `exclude-from-classmap`.
   Setup and the required explicit path are documented in
   [Composer discovery](../getting-started/composer-directory-discovery.md).
+
+- A host already using `romanfedorskij/class-discovery` may pass an explicit
+  `DescribedDiscoverySource` through `ClassDiscoveryRegistrySource`. The bridge
+  selects MessageBus candidates; MessageBus remains the owner of its registry
+  artifact, refresh policy, locking, and validation.
 
 - The host explicitly selects `RegistryRefreshPolicy`: `PrecompiledOnly` for
   production without a source and `WhenStale` for development with a

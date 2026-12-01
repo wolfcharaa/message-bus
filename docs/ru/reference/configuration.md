@@ -1,6 +1,6 @@
 ---
 doc_id: reference.configuration
-contract_revision: 7
+contract_revision: 8
 ---
 
 # Configuration reference
@@ -33,6 +33,11 @@ Library не читает environment variables. Host строит registry, ser
   только root production `psr-4`, `classmap` и `exclude-from-classmap`.
   Подключение и обязательный explicit path описаны в
   [Composer discovery](../getting-started/composer-directory-discovery.md).
+
+- Host, уже использующий `romanfedorskij/class-discovery`, может передать
+  explicit `DescribedDiscoverySource` через `ClassDiscoveryRegistrySource`.
+  Bridge выбирает кандидатов MessageBus, но registry artifact, refresh policy,
+  locking и validation по-прежнему принадлежат MessageBus.
 
 - Host явно выбирает `RegistryRefreshPolicy`: `PrecompiledOnly` для production
   без source и `WhenStale` для dev с refreshable source. Библиотека не читает

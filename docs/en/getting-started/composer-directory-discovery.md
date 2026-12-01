@@ -1,6 +1,6 @@
 ---
 doc_id: getting-started.composer-directory-discovery
-contract_revision: 2
+contract_revision: 3
 ---
 
 # Composer-based handler discovery
@@ -63,6 +63,36 @@ The directories act as classmap roots and namespace prefixes bound the result.
 Nested symlink directories are not followed. An explicitly mapped symlink root
 is resolved through `realpath`, keeping its boundary explicit.
 
+## Option 3: shared Class Discovery source
+
+When the application already uses `romanfedorskij/class-discovery`, install it
+in the environment which compiles the registry and adapt one explicit described
+source instead of maintaining an application-local listener:
+
+```bash
+composer require --dev romanfedorskij/class-discovery:^1.0.0-alpha.2
+```
+
+```php
+use Wolfcharaa\ClassDiscovery\ComposerJsonSource;
+use Wolfcharaa\MessageBus\Bridge\ClassDiscovery\ClassDiscoveryRegistrySource;
+
+$source = new ClassDiscoveryRegistrySource(
+    new ComposerJsonSource(__DIR__ . '/composer.json'),
+);
+```
+
+The adapter selects classes implementing `Message` and classes with effective
+`#[Handler]` methods. A class matching both is emitted once. Its `resources()`
+method calls only `DescribedDiscoverySource::describe()`; it does not catalogue,
+load, or reflect application classes. Full discovery runs only when the
+MessageBus artifact policy actually requests a rebuild.
+
+MessageBus still owns its compiled registry, validation, lock, and atomic
+artifact publication. Class Discovery owns neither that artifact nor the
+freshness decision. A Class Discovery failure becomes `MBR031`; the original
+`DiscoveryFailed` and its protected cause remain in the `previous` chain.
+
 ## Build and production startup
 
 ```php
@@ -120,6 +150,13 @@ mechanism.
 `PrecompiledOnly` rejects a source, making the absence of production scanning a
 testable guarantee. The artifact directory must exist and be writable only for
 build/development refresh; a production loader only needs the deployed file.
+
+`WhenStale` still reads and hashes described PHP resources on every bootstrap.
+For request-per-process development on a large codebase, prefer an explicit
+compile/watch command plus `PrecompiledOnly` in HTTP when that freshness check
+is measurable. This keeps the decision with the host: use automatic refresh
+for convenience, or explicit rebuilds for the lowest request latency. Stage and
+production should always deploy the built artifact and use `PrecompiledOnly`.
 
 ## Validations
 

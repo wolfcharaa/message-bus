@@ -1,6 +1,6 @@
 ---
 doc_id: index
-contract_revision: 1
+contract_revision: 2
 ---
 
 # MessageBus documentation
@@ -37,6 +37,7 @@ example.
 - [Testing durable messages](guides/testing-durable-messages.md)
 - [Troubleshooting diagnostics](guides/troubleshooting-diagnostics.md)
 - [Correction examples for every diagnostic](guides/diagnostic-examples.md)
+- [Localizing diagnostic headlines](guides/localizing-diagnostics.md)
 
 ## Operations
 

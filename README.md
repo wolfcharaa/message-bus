@@ -75,6 +75,12 @@ composer require --dev composer/class-map-generator:^1.8
 Он не нужен runtime после сборки artifact. Если же registry компилируется после
 `composer install --no-dev`, установите parser без `--dev`.
 
+Приложение, уже использующее `romanfedorskij/class-discovery`, может обернуть
+его explicit described source адаптером `ClassDiscoveryRegistrySource`.
+Политики artifact не меняются: `WhenStale` — удобство для dev, а stage/prod
+используют `PrecompiledOnly` без source. Полный пример находится в
+[руководстве discovery](docs/ru/getting-started/composer-directory-discovery.md#вариант-3-общий-source-class-discovery).
+
 В framework с PSR-11 передайте контейнер через
 `PsrContainerHandlerServiceResolver`: исходные autowiring exceptions не
 заменяются ошибкой библиотеки. Для стандартных durable messages codecs можно
@@ -113,7 +119,10 @@ live workers. Release gate обязан завершаться с exit code `0` 
 - Для разбора сбоя используйте
   [пошаговое руководство](docs/ru/guides/troubleshooting-diagnostics.md), затем
   найдите точный `MBR`, `MBC`, `MBD` или `MBCLI` в
-  [справочнике диагностик](docs/ru/reference/diagnostics.md).
+  [справочнике диагностик](docs/ru/reference/diagnostics.md). Чтобы перевести
+  безопасный заголовок для человека без изменения машинных или сохраняемых
+  полей, подключите каталоги пакета по
+  [руководству по локализации](docs/ru/guides/localizing-diagnostics.md).
 - Неизвестные runtime-ошибки по умолчанию retryable. Перед внешними эффектами
   настройте прикладной
   [FailureClassifier](docs/ru/guides/failure-classification.md), retry budget и

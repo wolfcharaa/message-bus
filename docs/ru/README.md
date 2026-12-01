@@ -1,6 +1,6 @@
 ---
 doc_id: index
-contract_revision: 1
+contract_revision: 2
 ---
 
 # Документация MessageBus
@@ -37,6 +37,7 @@ contract_revision: 1
 - [Тестирование durable messages](guides/testing-durable-messages.md)
 - [Диагностика и устранение ошибок](guides/troubleshooting-diagnostics.md)
 - [Примеры исправления всех диагностик](guides/diagnostic-examples.md)
+- [Локализация заголовков диагностик](guides/localizing-diagnostics.md)
 
 ## Эксплуатация
 

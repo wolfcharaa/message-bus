@@ -77,6 +77,12 @@ The runtime does not need it after the artifact is built. If registry
 compilation happens after `composer install --no-dev`, install the parser
 without `--dev`.
 
+Applications which already use `romanfedorskij/class-discovery` can instead
+wrap its explicit described source with `ClassDiscoveryRegistrySource`. The
+same artifact policies still apply: `WhenStale` is a development convenience,
+while stage/production use `PrecompiledOnly` without a source. See the
+[discovery guide](docs/en/getting-started/composer-directory-discovery.md#option-3-shared-class-discovery-source).
+
 In a PSR-11 framework, pass the container through
 `PsrContainerHandlerServiceResolver`; original autowiring exceptions are not
 replaced by a library error. Standard durable codecs can be built with
@@ -115,7 +121,10 @@ output and exit codes.
 - When something fails, follow the
   [diagnostic troubleshooting guide](docs/en/guides/troubleshooting-diagnostics.md),
   then look up the exact `MBR`, `MBC`, `MBD`, or `MBCLI` code in the
-  [diagnostics reference](docs/en/reference/diagnostics.md).
+  [diagnostics reference](docs/en/reference/diagnostics.md). To translate its
+  safe human headline without changing machine or persisted fields, load the
+  packaged catalogs using the
+  [localization guide](docs/en/guides/localizing-diagnostics.md).
 - Unknown runtime failures are retryable by default. Before external effects,
   configure an application
   [FailureClassifier](docs/en/guides/failure-classification.md), retry budget,
